@@ -1,0 +1,938 @@
+/* FastDrop Main Frontend Controller (100% Offline, Bilingual FA/EN) */
+(function () {
+  "use strict";
+
+  var I18N = {
+    fa: {
+      heroTitle: "آپلود سریع فایل و انتقال متن با لینک کوتاه",
+      heroSub: "پشتیبانی از تمامی فرمت‌ها • لینک مستقیم و کوتاه • بدون وابستگی اینترنت خارجی",
+      tabFile: "آپلود فایل",
+      tabText: "انتقال متن",
+      dropTitle: "فایل‌ها را اینجا بکشید و رها کنید یا کلیک کنید",
+      dropSub: "انتخاب تکی یا چندتایی • پشتیبانی از Ctrl+V برای چسباندن سریع فایل یا عکس",
+      badgeFormats: "تمامی فرمت‌ها مجاز (*.*)",
+      maxUnlimited: "حداکثر حجم: نامحدود",
+      maxSize: "حداکثر حجم: ",
+      btnUpload: "شروع آپلود و ساخت لینک کوتاه",
+      btnUploading: "در حال آپلود...",
+      btnClear: "پاک کردن لیست",
+      btnAbort: "لغو آپلود",
+      lblTextTitle: "عنوان (اختیاری)",
+      phTextTitle: "مثلاً: یادداشت، کد یا کانفیگ...",
+      lblTextBody: "متن جهت انتقال",
+      phTextBody: "متن، لینک، کد یا هر نوشته دیگری را اینجا وارد کنید...",
+      chars: "کاراکتر",
+      btnSendText: "ساخت لینک کوتاه متن",
+      btnMono: "فونت کد (Monospace)",
+      btnClearText: "پاک کردن",
+      lblPin: "رمز آپلود سرور (PIN)",
+      phPin: "رمز آپلود را وارد کنید",
+      optToggle: "تنظیمات اختیاری (زمان انقضا، رمز عبور، لینک دلخواه، یک‌بارمصرف)",
+      lblExpire: "زمان نگهداری",
+      lblMaxDl: "محدودیت دانلود / نمایش",
+      lblPassword: "رمز عبور محافظت",
+      phPassword: "اختیاری",
+      lblSlug: "لینک کوتاه دلخواه",
+      expireOpts: { "1h": "۱ ساعت", "6h": "۶ ساعت", "24h": "۲۴ ساعت", "7d": "۷ روز", "30d": "۳۰ روز", never: "دائمی (بدون انقضا)" },
+      maxDlOpts: { "0": "نامحدود", "1": "۱ بار (یک‌بارمصرف)", "3": "۳ بار", "5": "۵ بار", "10": "۱۰ بار", "50": "۵۰ بار" },
+      resultHeading: "لینک کوتاه شما آماده است!",
+      btnNewUpload: "آپلود جدید",
+      shortLink: "لینک کوتاه",
+      directLink: "لینک مستقیم دانلود",
+      rawLink: "لینک متن خام (Raw)",
+      copy: "کپی",
+      copied: "کپی شد!",
+      open: "باز کردن",
+      qr: "QR کد",
+      del: "حذف",
+      deleted: "آیتم با موفقیت حذف شد",
+      historyHeading: "آپلودهای اخیر این مرورگر",
+      clearHistory: "پاک کردن تاریخچه",
+      cliHeading: "آپلود سریع از ترمینال (cURL)",
+      cliSub: "بدون نیاز به مرورگر، مستقیماً از ترمینال فایل یا متن ارسال کنید:",
+      qrTitle: "اسکن کد QR",
+      uploadingPct: "در حال آپلود",
+      done: "تکمیل شد",
+      failed: "خطا",
+      aborted: "آپلود لغو شد",
+      errEmptyText: "لطفاً متنی برای انتقال وارد کنید",
+      errTooLarge: "حجم فایل بیشتر از سقف مجاز سرور است",
+      errGeneric: "خطا در ارتباط با سرور",
+      statsFmt: function (files, texts, bytes) {
+        return files + " فایل • " + texts + " متن • " + bytes;
+      },
+      textKind: "متن",
+      fileKind: "فایل",
+      pastedFile: "فایل از کلیپ‌بورد اضافه شد",
+      pastedText: "متن به بخش انتقال متن اضافه شد",
+    },
+    en: {
+      heroTitle: "Fast File Uploader & Text Transfer with Short Links",
+      heroSub: "Supports all file formats • Direct & short links • 100% offline & self-hosted",
+      tabFile: "Upload File",
+      tabText: "Transfer Text",
+      dropTitle: "Drag & drop files here or click to browse",
+      dropSub: "Single or multiple files • Press Ctrl+V to paste files or screenshots",
+      badgeFormats: "All formats supported (*.*)",
+      maxUnlimited: "Max size: Unlimited",
+      maxSize: "Max size: ",
+      btnUpload: "Upload & Create Short Link",
+      btnUploading: "Uploading...",
+      btnClear: "Clear List",
+      btnAbort: "Cancel Upload",
+      lblTextTitle: "Title (optional)",
+      phTextTitle: "e.g., Notes, code snippet, or config...",
+      lblTextBody: "Text Content",
+      phTextBody: "Paste or type any text, code, or links here...",
+      chars: "chars",
+      btnSendText: "Create Short Text Link",
+      btnMono: "Monospace Font",
+      btnClearText: "Clear",
+      lblPin: "Server Upload PIN",
+      phPin: "Enter upload PIN",
+      optToggle: "Optional Settings (Expiry, Password, Custom Link, Burn After Read)",
+      lblExpire: "Expiration",
+      lblMaxDl: "Download / View Limit",
+      lblPassword: "Password Protection",
+      phPassword: "Optional",
+      lblSlug: "Custom Short Link",
+      expireOpts: { "1h": "1 Hour", "6h": "6 Hours", "24h": "24 Hours", "7d": "7 Days", "30d": "30 Days", never: "Never (Permanent)" },
+      maxDlOpts: { "0": "Unlimited", "1": "1 Time (Burn after read)", "3": "3 Times", "5": "5 Times", "10": "10 Times", "50": "50 Times" },
+      resultHeading: "Your short link is ready!",
+      btnNewUpload: "New Upload",
+      shortLink: "Short Link",
+      directLink: "Direct Download",
+      rawLink: "Raw Text Link",
+      copy: "Copy",
+      copied: "Copied!",
+      open: "Open",
+      qr: "QR Code",
+      del: "Delete",
+      deleted: "Item deleted successfully",
+      historyHeading: "Recent Uploads in This Browser",
+      clearHistory: "Clear History",
+      cliHeading: "Quick Terminal Upload (cURL)",
+      cliSub: "Upload files or text directly from Linux/macOS/Windows terminal:",
+      qrTitle: "Scan QR Code",
+      uploadingPct: "Uploading",
+      done: "Done",
+      failed: "Error",
+      aborted: "Upload canceled",
+      errEmptyText: "Please enter some text first",
+      errTooLarge: "File exceeds server size limit",
+      errGeneric: "Server communication error",
+      statsFmt: function (files, texts, bytes) {
+        return files + " files • " + texts + " texts • " + bytes;
+      },
+      textKind: "Text",
+      fileKind: "File",
+      pastedFile: "File added from clipboard",
+      pastedText: "Text pasted into Transfer Text tab",
+    },
+  };
+
+  var state = {
+    lang: localStorage.getItem("fastdrop_lang") || "fa",
+    theme: localStorage.getItem("fastdrop_theme") || "dark",
+    info: { max_upload_mb: 2048, allow_permanent: true, require_pin: false, site_title: "FastDrop" },
+    files: [],
+    uploading: false,
+    activeXhr: null,
+    results: [],
+    history: [],
+  };
+
+  try {
+    state.history = JSON.parse(localStorage.getItem("fastdrop_history") || "[]");
+    if (!Array.isArray(state.history)) state.history = [];
+  } catch (e) {
+    state.history = [];
+  }
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function t() {
+    return I18N[state.lang] || I18N.fa;
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return "0 B";
+    var units = ["B", "KB", "MB", "GB", "TB"];
+    var idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    var val = bytes / Math.pow(1024, idx);
+    return (val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(val >= 10 ? 1 : 2)) + " " + units[idx];
+  }
+
+  function formatEta(sec) {
+    if (!isFinite(sec) || sec <= 0) return "";
+    if (sec < 60) return Math.ceil(sec) + "s";
+    var m = Math.floor(sec / 60);
+    var s = Math.ceil(sec % 60);
+    return m + "m " + s + "s";
+  }
+
+  function toast(msg, kind) {
+    var el = document.createElement("div");
+    el.className = "toast " + (kind || "");
+    el.textContent = msg;
+    $("toast-stack").appendChild(el);
+    setTimeout(function () {
+      el.remove();
+    }, 3200);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(
+        function () { toast(t().copied, "success"); },
+        function () { fallbackCopy(text); }
+      );
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand("copy");
+      toast(t().copied, "success");
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    }
+    ta.remove();
+  }
+
+  function applyTheme() {
+    if (state.theme === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+      $("theme-icon-sun").style.display = "none";
+      $("theme-icon-moon").style.display = "block";
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      $("theme-icon-sun").style.display = "block";
+      $("theme-icon-moon").style.display = "none";
+    }
+  }
+
+  function applyLang() {
+    var d = t();
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "fa" ? "rtl" : "ltr";
+    $("lang-toggle").textContent = state.lang === "fa" ? "EN" : "فا";
+
+    $("hero-title").textContent = d.heroTitle;
+    $("hero-sub").textContent = d.heroSub;
+    $("tab-file-label").textContent = d.tabFile;
+    $("tab-text-label").textContent = d.tabText;
+    $("drop-title").textContent = d.dropTitle;
+    $("drop-sub").textContent = d.dropSub;
+    $("badge-formats").textContent = d.badgeFormats;
+    updateMaxSizeBadge();
+    $("btn-upload-files").textContent = state.uploading ? d.btnUploading : d.btnUpload;
+    $("btn-clear-files").textContent = d.btnClear;
+    $("btn-abort-upload").textContent = d.btnAbort;
+    $("lbl-text-title").textContent = d.lblTextTitle;
+    $("text-title").placeholder = d.phTextTitle;
+    $("lbl-text-body").textContent = d.lblTextBody;
+    $("text-body").placeholder = d.phTextBody;
+    updateTextCounter();
+    $("btn-send-text").textContent = d.btnSendText;
+    $("btn-toggle-mono").textContent = d.btnMono;
+    $("btn-clear-text").textContent = d.btnClearText;
+    $("lbl-pin").textContent = d.lblPin;
+    $("opt-pin").placeholder = d.phPin;
+    $("options-toggle-label").textContent = d.optToggle;
+    $("lbl-expire").textContent = d.lblExpire;
+    $("lbl-maxdl").textContent = d.lblMaxDl;
+    $("lbl-password").textContent = d.lblPassword;
+    $("opt-password").placeholder = d.phPassword;
+    $("lbl-slug").textContent = d.lblSlug;
+    $("result-heading").textContent = d.resultHeading;
+    $("btn-new-upload").textContent = d.btnNewUpload;
+    $("history-heading").textContent = d.historyHeading;
+    $("btn-clear-history").textContent = d.clearHistory;
+    $("cli-heading").textContent = d.cliHeading;
+    $("cli-sub").textContent = d.cliSub;
+    $("qr-modal-title").textContent = d.qrTitle;
+
+    var expSel = $("opt-expire");
+    Array.from(expSel.options).forEach(function (opt) {
+      if (d.expireOpts[opt.value]) opt.textContent = d.expireOpts[opt.value];
+    });
+    var dlSel = $("opt-maxdl");
+    Array.from(dlSel.options).forEach(function (opt) {
+      if (d.maxDlOpts[opt.value]) opt.textContent = d.maxDlOpts[opt.value];
+    });
+
+    updateStatsUI();
+    renderResults();
+    renderHistory();
+  }
+
+  function updateMaxSizeBadge() {
+    var mb = state.info.max_upload_mb;
+    $("badge-maxsize").textContent =
+      !mb || mb <= 0 ? t().maxUnlimited : t().maxSize + formatBytes(mb * 1024 * 1024);
+  }
+
+  function updateStatsUI() {
+    var s = state.info && state.info.stats;
+    if (!s) return;
+    $("stats-text").textContent = t().statsFmt(s.total_files || 0, s.total_texts || 0, formatBytes(s.total_bytes || 0));
+    $("stats-pill").style.display = "inline-flex";
+  }
+
+  function updateTextCounter() {
+    var txt = $("text-body").value || "";
+    var bytes = new Blob([txt]).size;
+    $("text-counter").textContent = txt.length.toLocaleString() + " " + t().chars + " (" + formatBytes(bytes) + ")";
+  }
+
+  function updateCliExamples() {
+    var origin = (state.info && state.info.base_url) || window.location.origin;
+    $("cli-examples").textContent =
+      "# Upload any file:\n" +
+      "curl -T myfile.zip " + origin + "/\n" +
+      "# Or multipart form:\n" +
+      'curl -F "file=@myfile.zip" ' + origin + "/api/upload\n" +
+      "# Transfer text:\n" +
+      'echo "Hello World" | curl -F "text=<-" ' + origin + "/api/text";
+  }
+
+  function switchTab(tab) {
+    var isFile = tab === "file";
+    $("tab-file").classList.toggle("active", isFile);
+    $("tab-text").classList.toggle("active", !isFile);
+    $("tab-file").setAttribute("aria-selected", String(isFile));
+    $("tab-text").setAttribute("aria-selected", String(!isFile));
+    $("panel-file").style.display = isFile ? "block" : "none";
+    $("panel-text").style.display = isFile ? "none" : "block";
+  }
+
+  function showQR(url) {
+    if (!window.FastDropQR) return;
+    try {
+      $("qr-container").innerHTML = window.FastDropQR.renderSVG(url, 220);
+      $("qr-url-label").textContent = url;
+      $("qr-modal").style.display = "grid";
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    }
+  }
+
+  function closeQR() {
+    $("qr-modal").style.display = "none";
+  }
+
+  function addFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    var maxBytes = (state.info.max_upload_mb || 0) * 1024 * 1024;
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      if (maxBytes > 0 && f.size > maxBytes) {
+        toast(t().errTooLarge + ": " + f.name, "error");
+        continue;
+      }
+      state.files.push({ file: f, status: "pending", progress: 0, speed: "" });
+    }
+    renderQueue();
+  }
+
+  function renderQueue() {
+    var list = $("queue-list");
+    var actions = $("file-actions");
+    if (!state.files.length) {
+      list.style.display = "none";
+      actions.style.display = "none";
+      list.innerHTML = "";
+      return;
+    }
+    list.style.display = "flex";
+    actions.style.display = "flex";
+    list.innerHTML = "";
+
+    state.files.forEach(function (entry, idx) {
+      var row = document.createElement("div");
+      row.className = "queue-item";
+
+      var top = document.createElement("div");
+      top.className = "queue-item-top";
+
+      var nameEl = document.createElement("div");
+      nameEl.className = "queue-name";
+      nameEl.textContent = entry.file.name;
+
+      var metaEl = document.createElement("div");
+      metaEl.className = "queue-meta";
+      var metaParts = [formatBytes(entry.file.size)];
+      if (entry.status === "uploading") {
+        metaParts.push(Math.round(entry.progress) + "%");
+        if (entry.speed) metaParts.push(entry.speed);
+      } else if (entry.status === "done") {
+        metaParts.push(t().done);
+      } else if (entry.status === "error") {
+        metaParts.push(entry.errorMsg || t().failed);
+      }
+      metaEl.textContent = metaParts.join(" • ");
+
+      top.appendChild(nameEl);
+      top.appendChild(metaEl);
+
+      if (!state.uploading && entry.status === "pending") {
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "icon-btn";
+        rm.style.height = "28px";
+        rm.style.minWidth = "28px";
+        rm.textContent = "×";
+        rm.onclick = function () {
+          state.files.splice(idx, 1);
+          renderQueue();
+        };
+        top.appendChild(rm);
+      }
+
+      row.appendChild(top);
+
+      if (entry.status === "uploading" || entry.status === "done") {
+        var track = document.createElement("div");
+        track.className = "progress-track";
+        var fill = document.createElement("div");
+        fill.className = "progress-fill";
+        fill.style.width = entry.progress + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+      }
+
+      list.appendChild(row);
+    });
+  }
+
+  function uploadSingleFile(entry, useSlug) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      state.activeXhr = xhr;
+      var startTime = Date.now();
+      entry.status = "uploading";
+      entry.progress = 0;
+
+      xhr.open("POST", "/api/upload-raw", true);
+      xhr.setRequestHeader("X-File-Name", encodeURIComponent(entry.file.name));
+      xhr.setRequestHeader("X-File-Type", entry.file.type || "application/octet-stream");
+      xhr.setRequestHeader("X-Expires", $("opt-expire").value);
+      xhr.setRequestHeader("X-Max-Downloads", $("opt-maxdl").value);
+      var pw = $("opt-password").value;
+      if (pw) xhr.setRequestHeader("X-Password", encodeURIComponent(pw));
+      if (useSlug) xhr.setRequestHeader("X-Custom-Slug", encodeURIComponent(useSlug));
+      var pin = $("opt-pin").value;
+      if (pin) xhr.setRequestHeader("X-Upload-Pin", pin);
+
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        entry.progress = (e.loaded / e.total) * 100;
+        var elapsed = (Date.now() - startTime) / 1000;
+        if (elapsed > 0.2) {
+          var bps = e.loaded / elapsed;
+          var eta = bps > 0 ? (e.total - e.loaded) / bps : 0;
+          entry.speed = formatBytes(bps) + "/s" + (eta > 1 ? " (" + formatEta(eta) + ")" : "");
+        }
+        renderQueue();
+      };
+
+      xhr.onload = function () {
+        state.activeXhr = null;
+        var data = {};
+        try {
+          data = JSON.parse(xhr.responseText || "{}");
+        } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+          entry.status = "done";
+          entry.progress = 100;
+          renderQueue();
+          resolve(data);
+        } else {
+          entry.status = "error";
+          entry.errorMsg = data.message || t().failed;
+          renderQueue();
+          reject(new Error(data.message || t().errGeneric));
+        }
+      };
+
+      xhr.onerror = function () {
+        state.activeXhr = null;
+        entry.status = "error";
+        entry.errorMsg = t().errGeneric;
+        renderQueue();
+        reject(new Error(t().errGeneric));
+      };
+
+      xhr.onabort = function () {
+        state.activeXhr = null;
+        entry.status = "error";
+        entry.errorMsg = t().aborted;
+        renderQueue();
+        reject(new Error(t().aborted));
+      };
+
+      xhr.send(entry.file);
+    });
+  }
+
+  async function startFileUpload() {
+    if (state.uploading || !state.files.length) return;
+    state.uploading = true;
+    $("btn-upload-files").disabled = true;
+    $("btn-upload-files").textContent = t().btnUploading;
+    $("btn-clear-files").style.display = "none";
+    $("btn-abort-upload").style.display = "inline-flex";
+
+    var slug = state.files.length === 1 ? ($("opt-slug").value || "").trim() : "";
+    var uploadedNow = [];
+
+    for (var i = 0; i < state.files.length; i++) {
+      var entry = state.files[i];
+      if (entry.status === "done") continue;
+      try {
+        var res = await uploadSingleFile(entry, i === 0 ? slug : "");
+        uploadedNow.push(res);
+        saveToHistory(res);
+      } catch (err) {
+        toast(err.message || t().errGeneric, "error");
+        if (err.message === t().aborted) break;
+      }
+    }
+
+    state.uploading = false;
+    $("btn-upload-files").disabled = false;
+    $("btn-upload-files").textContent = t().btnUpload;
+    $("btn-clear-files").style.display = "inline-flex";
+    $("btn-abort-upload").style.display = "none";
+
+    if (uploadedNow.length) {
+      state.results = uploadedNow;
+      state.files = [];
+      $("file-input").value = "";
+      $("opt-slug").value = "";
+      renderQueue();
+      renderResults();
+      fetchInfo();
+    }
+  }
+
+  async function submitText() {
+    var text = $("text-body").value;
+    if (!text || !text.trim()) {
+      toast(t().errEmptyText, "error");
+      return;
+    }
+
+    var btn = $("btn-send-text");
+    btn.disabled = true;
+
+    try {
+      var headers = { "Content-Type": "application/json" };
+      var pin = $("opt-pin").value;
+      if (pin) headers["X-Upload-Pin"] = pin;
+
+      var res = await fetch("/api/text", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+          title: $("text-title").value || "",
+          text: text,
+          expires: $("opt-expire").value,
+          max_downloads: parseInt($("opt-maxdl").value || "0", 10),
+          password: $("opt-password").value || "",
+          custom_slug: ($("opt-slug").value || "").trim(),
+        }),
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) {
+        toast(data.message || t().errGeneric, "error");
+      } else {
+        state.results = [data];
+        saveToHistory(data);
+        $("text-title").value = "";
+        $("text-body").value = "";
+        $("opt-slug").value = "";
+        updateTextCounter();
+        renderResults();
+        fetchInfo();
+      }
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function saveToHistory(item) {
+    state.history = state.history.filter(function (x) { return x.id !== item.id; });
+    state.history.unshift({
+      id: item.id,
+      kind: item.kind,
+      label: item.kind === "file" ? item.filename : (item.title || item.id),
+      size: item.size,
+      short_url: item.short_url,
+      direct_url: item.direct_url,
+      delete_token: item.delete_token || "",
+      created_at: item.created_at || Math.floor(Date.now() / 1000),
+    });
+    if (state.history.length > 20) state.history.length = 20;
+    try {
+      localStorage.setItem("fastdrop_history", JSON.stringify(state.history));
+    } catch (e) {}
+    renderHistory();
+  }
+
+  async function deleteRemoteItem(id, token) {
+    if (!token) return;
+    try {
+      var res = await fetch("/api/item/" + encodeURIComponent(id), {
+        method: "DELETE",
+        headers: { "X-Delete-Token": token },
+      });
+      if (res.ok || res.status === 404) {
+        toast(t().deleted, "success");
+        state.results = state.results.filter(function (x) { return x.id !== id; });
+        state.history = state.history.filter(function (x) { return x.id !== id; });
+        try { localStorage.setItem("fastdrop_history", JSON.stringify(state.history)); } catch (e) {}
+        renderResults();
+        renderHistory();
+        fetchInfo();
+      } else {
+        toast(t().errGeneric, "error");
+      }
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    }
+  }
+
+  function makeLinkRow(label, url) {
+    var wrap = document.createElement("div");
+    var lbl = document.createElement("div");
+    lbl.className = "field-label";
+    lbl.style.marginBottom = "4px";
+    lbl.textContent = label;
+
+    var box = document.createElement("div");
+    box.className = "link-box";
+
+    var inp = document.createElement("input");
+    inp.type = "text";
+    inp.readOnly = true;
+    inp.dir = "ltr";
+    inp.value = url;
+    inp.onclick = function () { inp.select(); };
+
+    var btnCopy = document.createElement("button");
+    btnCopy.type = "button";
+    btnCopy.className = "btn btn-primary btn-sm";
+    btnCopy.textContent = t().copy;
+    btnCopy.onclick = function () { copyText(url); };
+
+    box.appendChild(inp);
+    box.appendChild(btnCopy);
+    wrap.appendChild(lbl);
+    wrap.appendChild(box);
+    return wrap;
+  }
+
+  function renderResults() {
+    var card = $("result-card");
+    var list = $("result-list");
+    if (!state.results.length) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    list.innerHTML = "";
+
+    state.results.forEach(function (item) {
+      var box = document.createElement("div");
+      box.className = "result-entry";
+
+      var titleRow = document.createElement("div");
+      titleRow.style.display = "flex";
+      titleRow.style.justifyContent = "space-between";
+      titleRow.style.alignItems = "center";
+      titleRow.style.gap = "8px";
+      titleRow.style.marginBottom = "10px";
+
+      var name = document.createElement("strong");
+      name.textContent = item.kind === "file" ? item.filename : (item.title || t().textKind + " #" + item.id);
+      var size = document.createElement("span");
+      size.className = "pill";
+      size.textContent = formatBytes(item.size);
+      titleRow.appendChild(name);
+      titleRow.appendChild(size);
+      box.appendChild(titleRow);
+
+      box.appendChild(makeLinkRow(t().shortLink, item.short_url));
+      box.appendChild(makeLinkRow(item.kind === "file" ? t().directLink : t().rawLink, item.direct_url));
+
+      var actions = document.createElement("div");
+      actions.className = "btn-row";
+      actions.style.marginTop = "8px";
+
+      var openBtn = document.createElement("a");
+      openBtn.className = "btn btn-secondary btn-sm";
+      openBtn.href = item.short_url;
+      openBtn.target = "_blank";
+      openBtn.rel = "noopener";
+      openBtn.textContent = t().open;
+      actions.appendChild(openBtn);
+
+      var qrBtn = document.createElement("button");
+      qrBtn.type = "button";
+      qrBtn.className = "btn btn-secondary btn-sm";
+      qrBtn.textContent = t().qr;
+      qrBtn.onclick = function () { showQR(item.short_url); };
+      actions.appendChild(qrBtn);
+
+      if (item.delete_token) {
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger btn-sm";
+        delBtn.textContent = t().del;
+        delBtn.onclick = function () { deleteRemoteItem(item.id, item.delete_token); };
+        actions.appendChild(delBtn);
+      }
+
+      box.appendChild(actions);
+      list.appendChild(box);
+    });
+
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function renderHistory() {
+    var card = $("history-card");
+    var list = $("history-list");
+    if (!state.history.length) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    list.innerHTML = "";
+
+    state.history.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "history-item";
+
+      var info = document.createElement("div");
+      info.className = "history-info";
+
+      var title = document.createElement("div");
+      title.className = "history-title";
+      title.textContent = (item.kind === "text" ? "📝 " : "📄 ") + item.label;
+
+      var sub = document.createElement("div");
+      sub.className = "history-sub";
+      sub.dir = "ltr";
+      sub.textContent = item.short_url + " • " + formatBytes(item.size);
+
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      var acts = document.createElement("div");
+      acts.className = "history-actions";
+
+      var cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = "btn btn-secondary btn-sm";
+      cBtn.textContent = t().copy;
+      cBtn.onclick = function () { copyText(item.short_url); };
+      acts.appendChild(cBtn);
+
+      var oBtn = document.createElement("a");
+      oBtn.className = "btn btn-ghost btn-sm";
+      oBtn.href = item.short_url;
+      oBtn.target = "_blank";
+      oBtn.textContent = t().open;
+      acts.appendChild(oBtn);
+
+      var qBtn = document.createElement("button");
+      qBtn.type = "button";
+      qBtn.className = "btn btn-ghost btn-sm";
+      qBtn.textContent = "QR";
+      qBtn.onclick = function () { showQR(item.short_url); };
+      acts.appendChild(qBtn);
+
+      if (item.delete_token) {
+        var dBtn = document.createElement("button");
+        dBtn.type = "button";
+        dBtn.className = "btn btn-danger btn-sm";
+        dBtn.textContent = t().del;
+        dBtn.onclick = function () { deleteRemoteItem(item.id, item.delete_token); };
+        acts.appendChild(dBtn);
+      }
+
+      row.appendChild(info);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+  }
+
+  async function fetchInfo() {
+    try {
+      var res = await fetch("/api/info");
+      if (!res.ok) return;
+      var data = await res.json();
+      state.info = data;
+      if (data.site_title) {
+        document.title = data.site_title;
+        $("site-title").textContent = data.site_title;
+      }
+      if (!localStorage.getItem("fastdrop_lang") && data.default_lang) {
+        state.lang = data.default_lang;
+        applyLang();
+      }
+      if (!data.allow_permanent) {
+        var neverOpt = $("opt-expire-never");
+        if (neverOpt) neverOpt.remove();
+      }
+      $("pin-section").style.display = data.require_pin ? "block" : "none";
+      updateMaxSizeBadge();
+      updateStatsUI();
+      updateCliExamples();
+    } catch (e) {}
+  }
+
+  // Event bindings
+  $("tab-file").onclick = function () { switchTab("file"); };
+  $("tab-text").onclick = function () { switchTab("text"); };
+
+  $("lang-toggle").onclick = function () {
+    state.lang = state.lang === "fa" ? "en" : "fa";
+    localStorage.setItem("fastdrop_lang", state.lang);
+    applyLang();
+  };
+
+  $("theme-toggle").onclick = function () {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("fastdrop_theme", state.theme);
+    applyTheme();
+  };
+
+  var dz = $("dropzone");
+  var fi = $("file-input");
+  dz.onclick = function () { if (!state.uploading) fi.click(); };
+  dz.onkeydown = function (e) {
+    if ((e.key === "Enter" || e.key === " ") && !state.uploading) {
+      e.preventDefault();
+      fi.click();
+    }
+  };
+  fi.onchange = function () {
+    addFiles(fi.files);
+    fi.value = "";
+  };
+
+  ["dragenter", "dragover"].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dz.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dz.classList.remove("dragover");
+    });
+  });
+  dz.addEventListener("drop", function (e) {
+    if (state.uploading) return;
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  // Global Ctrl+V clipboard paste support
+  document.addEventListener("paste", function (e) {
+    var active = document.activeElement;
+    var isInput = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+    var cd = e.clipboardData;
+    if (!cd) return;
+    if (cd.files && cd.files.length > 0) {
+      e.preventDefault();
+      switchTab("file");
+      addFiles(cd.files);
+      toast(t().pastedFile, "success");
+      return;
+    }
+    if (!isInput) {
+      var pasted = cd.getData("text/plain");
+      if (pasted && pasted.trim()) {
+        switchTab("text");
+        $("text-body").value = pasted;
+        updateTextCounter();
+        toast(t().pastedText, "success");
+      }
+    }
+  });
+
+  $("btn-upload-files").onclick = startFileUpload;
+  $("btn-clear-files").onclick = function () {
+    state.files = [];
+    renderQueue();
+  };
+  $("btn-abort-upload").onclick = function () {
+    if (state.activeXhr) state.activeXhr.abort();
+  };
+
+  $("text-body").oninput = updateTextCounter;
+  $("btn-send-text").onclick = submitText;
+  $("btn-toggle-mono").onclick = function () {
+    $("text-body").classList.toggle("mono");
+  };
+  $("btn-clear-text").onclick = function () {
+    $("text-title").value = "";
+    $("text-body").value = "";
+    updateTextCounter();
+  };
+
+  $("options-toggle").onclick = function () {
+    var grid = $("options-grid");
+    var open = grid.style.display === "none";
+    grid.style.display = open ? "grid" : "none";
+    $("options-toggle").setAttribute("aria-expanded", String(open));
+  };
+
+  $("btn-new-upload").onclick = function () {
+    state.results = [];
+    renderResults();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  $("btn-clear-history").onclick = function () {
+    state.history = [];
+    localStorage.removeItem("fastdrop_history");
+    renderHistory();
+  };
+
+  $("qr-close").onclick = closeQR;
+  $("qr-modal").onclick = function (e) {
+    if (e.target === $("qr-modal")) closeQR();
+  };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeQR();
+  });
+
+  // Boot
+  applyTheme();
+  applyLang();
+  updateCliExamples();
+  fetchInfo();
+})();

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+data/
+config.json
+fastdrop-offline.tar.gz
+.venv/
+venv/
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FastDrop</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5-7 5 7"/>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+          </svg>
+        </span>
+        <span class="brand-name" id="site-title">FastDrop</span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="stats-pill" id="stats-pill" style="display:none">
+          <span class="dot-live"></span>
+          <span id="stats-text"></span>
+        </div>
+        <button type="button" class="icon-btn" id="lang-toggle" title="Switch Language">EN</button>
+        <button type="button" class="icon-btn" id="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="hero">
+      <h1 id="hero-title">آپلود سریع فایل و انتقال متن با لینک کوتاه</h1>
+      <p id="hero-sub">پشتیبانی از تمامی فرمت‌ها • بدون محدودیت نوع فایل • کارکرد ۱۰۰٪ آفلاین و سریع</p>
+    </section>
+
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tab-file" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <polyline points="9 15 12 12 15 15"/>
+          </svg>
+          <span id="tab-file-label">آپلود فایل</span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-text" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M4 12h16M4 18h10"/>
+          </svg>
+          <span id="tab-text-label">انتقال متن</span>
+        </button>
+      </div>
+
+      <!-- File Panel -->
+      <div id="panel-file">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button">
+          <input type="file" id="file-input" multiple style="display:none">
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h2 id="drop-title">فایل‌ها را اینجا بکشید و رها کنید یا کلیک کنید</h2>
+          <p id="drop-sub">می‌توانید چند فایل هم‌زمان انتخاب کنید یا با Ctrl+V مستقیماً بچسبانید</p>
+          <div class="badge-row">
+            <span class="pill" id="badge-formats">تمامی فرمت‌ها مجاز است (*.*)</span>
+            <span class="pill" id="badge-maxsize">حداکثر حجم: ...</span>
+          </div>
+        </div>
+
+        <div class="queue-list" id="queue-list" style="display:none"></div>
+
+        <div class="btn-row" id="file-actions" style="display:none">
+          <button type="button" class="btn btn-primary btn-lg" id="btn-upload-files">شروع آپلود و ساخت لینک کوتاه</button>
+          <button type="button" class="btn btn-secondary" id="btn-clear-files">پاک کردن لیست</button>
+          <button type="button" class="btn btn-danger" id="btn-abort-upload" style="display:none">لغو آپلود</button>
+        </div>
+      </div>
+
+      <!-- Text Panel -->
+      <div id="panel-text" style="display:none">
+        <div class="field-group">
+          <label class="field-label" for="text-title" id="lbl-text-title">عنوان (اختیاری)</label>
+          <input type="text" id="text-title" class="input" maxlength="160" placeholder="مثلاً: یادداشت، کد یا کانفیگ...">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="text-body">
+            <span id="lbl-text-body">متن جهت انتقال</span>
+            <span class="muted" id="text-counter">0 کاراکتر</span>
+          </label>
+          <textarea id="text-body" class="textarea" dir="auto" placeholder="متن، لینک، کد یا هر نوشته دیگری را اینجا وارد کنید..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-lg" id="btn-send-text">ساخت لینک کوتاه متن</button>
+          <button type="button" class="btn btn-secondary" id="btn-toggle-mono">فونت کد (Monospace)</button>
+          <button type="button" class="btn btn-ghost" id="btn-clear-text">پاک کردن</button>
+        </div>
+      </div>
+
+      <!-- Server Upload PIN (auto-shown only if server requires PIN) -->
+      <div class="pin-banner" id="pin-section" style="display:none">
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="opt-pin" id="lbl-pin">رمز آپلود سرور (PIN)</label>
+          <input type="password" id="opt-pin" class="input" autocomplete="off" placeholder="رمز آپلود را وارد کنید">
+        </div>
+      </div>
+
+      <!-- Advanced Options -->
+      <button type="button" class="options-toggle" id="options-toggle" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span id="options-toggle-label">تنظیمات اختیاری (زمان انقضا، رمز عبور، لینک دلخواه، یک‌بارمصرف)</span>
+      </button>
+
+      <div class="options-grid" id="options-grid" style="display:none">
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="opt-expire" id="lbl-expire">زمان نگهداری</label>
+          <select id="opt-expire" class="select">
+            <option value="1h">۱ ساعت</option>
+            <option value="6h">۶ ساعت</option>
+            <option value="24h">۲۴ ساعت</option>
+            <option value="7d" selected>۷ روز</option>
+            <option value="30d">۳۰ روز</option>
+            <option value="never" id="opt-expire-never">دائمی (بدون انقضا)</option>
+          </select>
+        </div>
+
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="opt-maxdl" id="lbl-maxdl">محدودیت دانلود / نمایش</label>
+          <select id="opt-maxdl" class="select">
+            <option value="0" selected>نامحدود</option>
+            <option value="1">۱ بار (یک‌بارمصرف)</option>
+            <option value="3">۳ بار</option>
+            <option value="5">۵ بار</option>
+            <option value="10">۱۰ بار</option>
+            <option value="50">۵۰ بار</option>
+          </select>
+        </div>
+
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="opt-password" id="lbl-password">رمز عبور فایل/متن</label>
+          <input type="password" id="opt-password" class="input" autocomplete="new-password" placeholder="اختیاری">
+        </div>
+
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="opt-slug" id="lbl-slug">نام لینک کوتاه دلخواه</label>
+          <input type="text" id="opt-slug" class="input" dir="ltr" maxlength="32" placeholder="my-link (optional)">
+        </div>
+      </div>
+    </section>
+
+    <!-- Result Card -->
+    <section class="card result-card" id="result-card" style="display:none">
+      <div class="result-header">
+        <div class="result-title">
+          <span class="check-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+          <span id="result-heading">لینک کوتاه شما آماده است!</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-new-upload">آپلود جدید</button>
+      </div>
+      <div class="result-list" id="result-list"></div>
+    </section>
+
+    <!-- Recent Local History -->
+    <section class="card" id="history-card" style="display:none">
+      <div class="section-head">
+        <h3 id="history-heading">آپلودهای اخیر این مرورگر</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-history">پاک کردن تاریخچه</button>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </section>
+
+    <!-- CLI Quick Reference -->
+    <section class="card">
+      <div class="section-head" style="margin-bottom:4px">
+        <h3 id="cli-heading">آپلود سریع از ترمینال (cURL)</h3>
+      </div>
+      <p class="muted" id="cli-sub" style="margin:0 0 6px;font-size:0.85rem">می‌توانید مستقیماً از سرور یا ترمینال فایل یا متن آپلود کنید:</p>
+      <pre class="cli-box" id="cli-examples"></pre>
+    </section>
+
+    <footer class="footer" id="footer-text">FastDrop • Self-Hosted & Offline-Ready Uploader</footer>
+  </main>
+
+  <div class="modal-backdrop" id="qr-modal" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="qr-modal-title">کد QR</h3>
+        <button type="button" class="icon-btn" id="qr-close">&times;</button>
+      </div>
+      <div class="qr-box" id="qr-container"></div>
+      <p class="mono-url" id="qr-url-label" dir="ltr"></p>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="/static/qr.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
