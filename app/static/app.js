@@ -92,7 +92,18 @@
       ytStageMerging: "در حال ادغام صدا، تصویر و زیرنویس...",
       ytCanceled: "دانلود یوتیوب لغو شد",
       ytViews: "بازدید",
-      ytBotErr: "یوتیوب روی IP این سرور درخواست ورود (cookies.txt) کرده است. فایل cookies.txt را روی سرور با دستور «sudo fastdrop cookies /root/cookies.txt» تنظیم کنید.",
+      ytBotErr: "یوتیوب روی IP این سرور درخواست کوکی ورود داده است. فایل cookies.txt را در کادر پایین همین صفحه انتخاب و ذخیره کنید.",
+      ytCookieOn: "✅ کوکی یوتیوب متصل است",
+      ytCookieOff: "⚠️ کوکی یوتیوب تنظیم نشده",
+      ytCookieBtn: "تنظیم کوکی از همینجا",
+      ytCookiePick: "انتخاب فایل cookies.txt",
+      ytCookieSave: "ذخیره و فعال‌سازی کوکی",
+      ytCookieDel: "حذف کوکی",
+      ytCookieSaved: "کوکی یوتیوب با موفقیت ذخیره شد! در حال بررسی مجدد...",
+      ytCookieDeleted: "کوکی یوتیوب حذف شد",
+      ytAdminPwNew: "رمز مدیریت تنظیمات (بار اول: یک رمز دلخواه حداقل ۴ کاراکتری تعیین کنید)",
+      ytAdminPwExist: "رمز مدیریت تنظیمات را وارد کنید",
+      ytCookieHelp: "اگر یوتیوب روی IP سرور پیام «not a bot» داد، فقط یک‌بار فایل cookies.txt را اینجا انتخاب کنید (بدون نیاز به SSH و ترمینال!). این فایل به‌صورت امن در سرور ذخیره می‌شود و هرگز قابل مشاهده نیست.",
     },
     en: {
       heroTitle: "Fast File Uploader & Text Transfer with Short Links",
@@ -183,7 +194,18 @@
       ytStageMerging: "Merging video, audio & subtitles...",
       ytCanceled: "YouTube download canceled",
       ytViews: "views",
-      ytBotErr: "YouTube requires authentication cookies on this server IP. Export cookies.txt and run: sudo fastdrop cookies /root/cookies.txt",
+      ytBotErr: "YouTube requested login cookies on this server IP. Select and save cookies.txt right below in this page.",
+      ytCookieOn: "✅ YouTube cookies connected",
+      ytCookieOff: "⚠️ YouTube cookies not set",
+      ytCookieBtn: "Configure Cookies Here",
+      ytCookiePick: "Choose cookies.txt File",
+      ytCookieSave: "Save & Activate Cookies",
+      ytCookieDel: "Remove Cookies",
+      ytCookieSaved: "YouTube cookies saved! Retrying...",
+      ytCookieDeleted: "YouTube cookies removed",
+      ytAdminPwNew: "Admin password (first time: choose any password, min 4 chars)",
+      ytAdminPwExist: "Enter your admin password",
+      ytCookieHelp: "If YouTube shows a bot check on your server IP, upload cookies.txt right here once (no SSH/terminal required). It is stored privately on the server and never exposed.",
     },
   };
 
@@ -302,6 +324,12 @@
     $("btn-yt-cancel").textContent = d.ytCancel;
     $("btn-yt-reset").textContent = d.ytReset;
     $("yt-missing-notice").textContent = d.ytMissing;
+    $("btn-yt-cookie-toggle").textContent = d.ytCookieBtn;
+    $("btn-yt-cookie-pick").textContent = d.ytCookiePick;
+    $("btn-yt-cookie-save").textContent = d.ytCookieSave;
+    $("btn-yt-cookie-del").textContent = d.ytCookieDel;
+    $("yt-cookie-help").textContent = d.ytCookieHelp;
+    updateYouTubeCookieUI();
     Array.from($("yt-sub-mode").options).forEach(function (opt) {
       if (d.ytSubModes[opt.value]) opt.textContent = d.ytSubModes[opt.value];
     });
@@ -515,6 +543,70 @@
     syncSubtitleControls();
   }
 
+  function updateYouTubeCookieUI() {
+    var d = t();
+    var hasC = Boolean(state.info && state.info.youtube_has_cookies);
+    var hasAdm = Boolean(state.info && state.info.youtube_admin_configured);
+    var badge = $("yt-cookie-status");
+    badge.textContent = hasC ? d.ytCookieOn : d.ytCookieOff;
+    badge.className = "pill " + (hasC ? "pill-success" : "pill-warn");
+    $("lbl-yt-admin-pw").textContent = hasAdm ? d.ytAdminPwExist : d.ytAdminPwNew;
+    $("btn-yt-cookie-del").style.display = hasC ? "inline-flex" : "none";
+  }
+
+  async function saveYouTubeCookies() {
+    var cookiesText = ($("yt-cookie-text").value || "").trim();
+    var adminPw = ($("yt-admin-pw").value || "").trim();
+    var btn = $("btn-yt-cookie-save");
+    btn.disabled = true;
+    try {
+      var res = await fetch("/api/youtube/cookies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cookies_text: cookiesText, admin_password: adminPw }),
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) {
+        toast(data.message || t().errGeneric, "error");
+        return;
+      }
+      state.info.youtube_has_cookies = true;
+      state.info.youtube_admin_configured = true;
+      updateYouTubeCookieUI();
+      $("yt-cookie-text").value = "";
+      $("yt-cookie-filename").textContent = "";
+      $("yt-cookie-panel").style.display = "none";
+      toast(t().ytCookieSaved, "success");
+      if (($("yt-url").value || "").trim()) {
+        fetchYouTubeInfo();
+      }
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function deleteYouTubeCookies() {
+    var adminPw = ($("yt-admin-pw").value || "").trim();
+    try {
+      var res = await fetch("/api/youtube/cookies", {
+        method: "DELETE",
+        headers: { "X-Admin-Password": adminPw },
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) {
+        toast(data.message || t().errGeneric, "error");
+        return;
+      }
+      state.info.youtube_has_cookies = Boolean(data.youtube_has_cookies);
+      updateYouTubeCookieUI();
+      toast(t().ytCookieDeleted, "success");
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    }
+  }
+
   async function fetchYouTubeInfo() {
     var url = ($("yt-url").value || "").trim();
     if (!url) {
@@ -535,6 +627,7 @@
         var msg = data.message || t().errGeneric;
         if (msg.indexOf("confirm you're not a bot") !== -1 || msg.indexOf("confirm you\u2019re not a bot") !== -1) {
           msg = t().ytBotErr;
+          $("yt-cookie-panel").style.display = "flex";
         }
         toast(msg, "error");
         return;
@@ -1154,6 +1247,7 @@
       }
       $("pin-section").style.display = data.require_pin ? "block" : "none";
       $("yt-missing-notice").style.display = data.youtube_enabled === false ? "block" : "none";
+      updateYouTubeCookieUI();
       updateMaxSizeBadge();
       updateStatsUI();
       updateCliExamples();
@@ -1181,6 +1275,27 @@
     $("yt-url").value = "";
     $("yt-preview").style.display = "none";
   };
+
+  $("btn-yt-cookie-toggle").onclick = function () {
+    var p = $("yt-cookie-panel");
+    p.style.display = p.style.display === "none" ? "flex" : "none";
+  };
+  $("btn-yt-cookie-pick").onclick = function () {
+    $("yt-cookie-file").click();
+  };
+  $("yt-cookie-file").onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    $("yt-cookie-filename").textContent = f.name;
+    var reader = new FileReader();
+    reader.onload = function () {
+      $("yt-cookie-text").value = String(reader.result || "");
+    };
+    reader.readAsText(f);
+    this.value = "";
+  };
+  $("btn-yt-cookie-save").onclick = saveYouTubeCookies;
+  $("btn-yt-cookie-del").onclick = deleteYouTubeCookies;
 
   $("lang-toggle").onclick = function () {
     state.lang = state.lang === "fa" ? "en" : "fa";

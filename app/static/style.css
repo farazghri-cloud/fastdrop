@@ -320,6 +320,42 @@ button, input, select, textarea {
   color: var(--warning);
 }
 
+.yt-cookie-bar {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.yt-cookie-panel {
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yt-cookie-help {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.yt-cookie-help a {
+  color: var(--accent-2);
+  text-decoration: underline;
+}
+
 .tab-btn {
   display: inline-flex;
   align-items: center;

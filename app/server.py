@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from app import __version__
 from app.config import Config
-from app.db import Storage, validate_custom_slug
+from app.db import Storage, hash_password, validate_custom_slug, verify_password
 from app.multipart import CHUNK_SIZE, MultipartError, parse_multipart_stream, sanitize_filename
 from app.templates import (
     SAFE_PREVIEW_AUDIO,
@@ -30,7 +30,14 @@ from app.templates import (
     render_item_page,
     render_not_found,
 )
-from app.youtube import YouTubeManager, fetch_video_info, find_ffmpeg, find_ytdlp
+from app.youtube import (
+    YouTubeManager,
+    fetch_video_info,
+    find_ffmpeg,
+    find_ytdlp,
+    has_cookies,
+    validate_cookies_text,
+)
 
 LOG = logging.getLogger("fastdrop")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -362,6 +369,8 @@ class FastDropHandler(BaseHTTPRequestHandler):
                     "ssl_enabled": self.cfg.ssl_enabled,
                     "youtube_enabled": bool(find_ytdlp()),
                     "ffmpeg_available": bool(find_ffmpeg()),
+                    "youtube_has_cookies": has_cookies(self.cfg),
+                    "youtube_admin_configured": (Path(self.cfg.data_dir) / ".admin_hash").is_file(),
                     "base_url": self._base_url(),
                     "stats": self.store.stats(),
                 },
@@ -464,6 +473,10 @@ class FastDropHandler(BaseHTTPRequestHandler):
             self._handle_youtube_download()
             return
 
+        if path == "/api/youtube/cookies":
+            self._handle_set_youtube_cookies()
+            return
+
         if path.startswith("/api/item/") and path.endswith("/unlock"):
             item_id = unquote(path[len("/api/item/") : -len("/unlock")]).strip("/")
             self._handle_unlock_item(item_id)
@@ -492,6 +505,9 @@ class FastDropHandler(BaseHTTPRequestHandler):
                 self._send_error_json(404, "not_found_or_forbidden", "Item not found or invalid delete token")
                 return
             self._send_json(200, {"ok": True, "deleted": item_id})
+            return
+        if path == "/api/youtube/cookies":
+            self._handle_delete_youtube_cookies()
             return
         if path.startswith("/api/youtube/job/"):
             job_id = unquote(path[len("/api/youtube/job/"):]).strip("/")
@@ -914,6 +930,91 @@ class FastDropHandler(BaseHTTPRequestHandler):
             return
 
         self._send_json(202, {"ok": True, **job})
+
+    def _verify_or_init_admin(self, password: str, allow_init: bool = False) -> Tuple[bool, str]:
+        pw = (password or "").strip()
+        admin_file = Path(self.cfg.data_dir) / ".admin_hash"
+        if admin_file.is_file():
+            stored = admin_file.read_text(encoding="utf-8").strip()
+            if verify_password(pw, stored):
+                return True, ""
+            return False, "wrong_admin_password"
+        if not allow_init:
+            return False, "admin_not_configured"
+        if len(pw) < 4:
+            return False, "admin_password_too_short"
+        hashed = hash_password(pw)
+        admin_file.write_text(hashed, encoding="utf-8")
+        try:
+            os.chmod(str(admin_file), 0o600)
+        except Exception:
+            pass
+        return True, ""
+
+    def _handle_set_youtube_cookies(self) -> None:
+        try:
+            raw = self._read_body_bytes(600 * 1024)
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except OverflowError:
+            self._send_error_json(413, "cookies_too_large", "Cookies file is too large (max 512 KB)")
+            return
+        except Exception:
+            self._send_error_json(400, "invalid_payload", "Invalid JSON payload")
+            return
+
+        admin_pw = str(data.get("admin_password") or "")
+        ok_adm, adm_err = self._verify_or_init_admin(admin_pw, allow_init=True)
+        if not ok_adm:
+            if adm_err == "admin_password_too_short":
+                self._send_error_json(400, adm_err, "Admin password must be at least 4 characters")
+            else:
+                self._send_error_json(403, adm_err, "Incorrect admin password")
+            return
+
+        cookies_text = str(data.get("cookies_text") or "")
+        ok_ck, ck_or_err = validate_cookies_text(cookies_text)
+        if not ok_ck:
+            msgs = {
+                "empty_cookies": "Cookies content cannot be empty",
+                "cookies_too_large": "Cookies file is too large (max 512 KB)",
+                "invalid_cookie_format": "Invalid format: please upload a Netscape cookies.txt file",
+                "no_youtube_cookies": "No youtube.com or google.com cookies found in this file",
+            }
+            self._send_error_json(400, ck_or_err, msgs.get(ck_or_err, "Invalid cookies.txt"))
+            return
+
+        dest = Path(self.cfg.data_dir) / "yt_cookies.txt"
+        tmp = Path(self.cfg.data_dir) / ".yt_cookies.tmp"
+        tmp.write_text(ck_or_err, encoding="utf-8")
+        try:
+            os.chmod(str(tmp), 0o600)
+        except Exception:
+            pass
+        os.replace(str(tmp), str(dest))
+
+        self._send_json(
+            200,
+            {
+                "ok": True,
+                "youtube_has_cookies": True,
+                "youtube_admin_configured": True,
+            },
+        )
+
+    def _handle_delete_youtube_cookies(self) -> None:
+        admin_pw = self.headers.get("X-Admin-Password") or ""
+        ok_adm, adm_err = self._verify_or_init_admin(admin_pw, allow_init=False)
+        if not ok_adm:
+            self._send_error_json(403, adm_err, "Incorrect admin password")
+            return
+
+        managed = Path(self.cfg.data_dir) / "yt_cookies.txt"
+        if managed.is_file():
+            try:
+                managed.unlink()
+            except Exception:
+                pass
+        self._send_json(200, {"ok": True, "youtube_has_cookies": has_cookies(self.cfg)})
 
     # -------------------- Retrieval & Download --------------------
 

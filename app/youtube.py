@@ -92,14 +92,51 @@ def validate_youtube_url(url: str) -> Tuple[bool, str]:
     return True, raw
 
 
+def get_effective_cookies_path(cfg: Config) -> Optional[Path]:
+    configured = getattr(cfg, "yt_cookies_file", "")
+    if configured and os.path.isfile(configured):
+        return Path(configured)
+    managed = Path(cfg.data_dir) / "yt_cookies.txt"
+    if managed.is_file():
+        return managed
+    return None
+
+
+def has_cookies(cfg: Config) -> bool:
+    return get_effective_cookies_path(cfg) is not None
+
+
+def validate_cookies_text(text: str) -> Tuple[bool, str]:
+    raw = (text or "").strip()
+    if not raw:
+        return False, "empty_cookies"
+    if len(raw.encode("utf-8")) > 512 * 1024:
+        return False, "cookies_too_large"
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    valid_entries = 0
+    has_yt_or_google = False
+    for ln in lines:
+        parts = ln.split("\t")
+        if len(parts) >= 7:
+            valid_entries += 1
+            dom = parts[0].lower()
+            if "youtube.com" in dom or "google.com" in dom:
+                has_yt_or_google = True
+    if valid_entries == 0:
+        return False, "invalid_cookie_format"
+    if not has_yt_or_google:
+        return False, "no_youtube_cookies"
+    return True, raw + "\n"
+
+
 def _base_ytdlp_cmd(ytdlp_bin: str, cfg: Config, cookies_copy: Optional[Path] = None) -> List[str]:
     cmd = [ytdlp_bin, "--no-playlist", "--no-warnings", "--no-color"]
     if cookies_copy and cookies_copy.is_file():
         cmd.extend(["--cookies", str(cookies_copy)])
     else:
-        cookies_file = getattr(cfg, "yt_cookies_file", "")
-        if cookies_file and os.path.isfile(cookies_file):
-            cmd.extend(["--cookies", cookies_file])
+        eff = get_effective_cookies_path(cfg)
+        if eff:
+            cmd.extend(["--cookies", str(eff)])
     return cmd
 
 
@@ -257,12 +294,12 @@ def fetch_video_info(url: str, cfg: Config) -> Dict[str, Any]:
     has_ffmpeg = bool(find_ffmpeg())
     tmp_cookie_dir = None
     cookies_copy = None
-    cookies_file = getattr(cfg, "yt_cookies_file", "")
-    if cookies_file and os.path.isfile(cookies_file):
+    eff_cookies = get_effective_cookies_path(cfg)
+    if eff_cookies:
         tmp_cookie_dir = tempfile.mkdtemp(prefix="fd_ytc_")
         cookies_copy = Path(tmp_cookie_dir) / "cookies.txt"
         try:
-            shutil.copyfile(cookies_file, str(cookies_copy))
+            shutil.copyfile(str(eff_cookies), str(cookies_copy))
         except Exception:
             cookies_copy = None
 
@@ -459,11 +496,11 @@ class YouTubeManager:
         has_ffmpeg: bool,
     ) -> List[str]:
         cookies_copy = None
-        cookies_file = getattr(self.cfg, "yt_cookies_file", "")
-        if cookies_file and os.path.isfile(cookies_file):
+        eff_cookies = get_effective_cookies_path(self.cfg)
+        if eff_cookies:
             cookies_copy = work_dir / ".cookies.txt"
             try:
-                shutil.copyfile(cookies_file, str(cookies_copy))
+                shutil.copyfile(str(eff_cookies), str(cookies_copy))
             except Exception:
                 cookies_copy = None
 

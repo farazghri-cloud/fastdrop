@@ -180,6 +180,32 @@
             <button type="button" class="btn btn-danger btn-sm" id="btn-yt-cancel">لغو دانلود</button>
           </div>
         </div>
+
+        <!-- In-Browser YouTube Cookies Setup (No SSH needed!) -->
+        <div class="yt-cookie-bar" id="yt-cookie-bar">
+          <span class="pill" id="yt-cookie-status">وضعیت کوکی یوتیوب...</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-yt-cookie-toggle">تنظیم کوکی یوتیوب (از همینجا)</button>
+        </div>
+
+        <div class="yt-cookie-panel" id="yt-cookie-panel" style="display:none">
+          <p class="yt-cookie-help" id="yt-cookie-help">
+            اگر یوتیوب روی IP سرور پیام «confirm you're not a bot» داد، فقط یک‌بار فایل <code>cookies.txt</code> را (از افزونه مرورگر) اینجا انتخاب کنید تا برای همیشه بدون نیاز به ترمینال فعال شود.
+          </p>
+          <div class="btn-row" style="margin-top:0">
+            <input type="file" id="yt-cookie-file" accept=".txt,text/plain" style="display:none">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-yt-cookie-pick">انتخاب فایل cookies.txt</button>
+            <span class="muted" id="yt-cookie-filename" style="font-size:0.82rem"></span>
+          </div>
+          <textarea id="yt-cookie-text" class="textarea mono" dir="ltr" style="min-height:95px" placeholder="# Netscape HTTP Cookie File ... (یا فایل cookies.txt را با دکمه بالا انتخاب کنید)"></textarea>
+          <div class="field-group" style="margin-bottom:0">
+            <label class="field-label" for="yt-admin-pw" id="lbl-yt-admin-pw">رمز مدیریت تنظیمات (حداقل ۴ کاراکتر)</label>
+            <input type="password" id="yt-admin-pw" class="input" autocomplete="off" placeholder="برای بار اول یک رمز دلخواه تعیین کنید">
+          </div>
+          <div class="btn-row" style="margin-top:0">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-yt-cookie-save">ذخیره و فعال‌سازی کوکی</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-yt-cookie-del" style="display:none">حذف کوکی</button>
+          </div>
+        </div>
       </div>
 
       <!-- Server Upload PIN (auto-shown only if server requires PIN) -->

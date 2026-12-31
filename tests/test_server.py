@@ -344,6 +344,52 @@ class TestFastDropServer(unittest.TestCase):
             )
         self.assertIn(ctx.exception.code, (400, 503))
 
+    def test_youtube_web_cookies_management_and_admin_lock(self):
+        # Reject invalid cookie format
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(
+                "/api/youtube/cookies",
+                method="POST",
+                data=json.dumps({"cookies_text": "not a cookie file", "admin_password": "pass1234"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertEqual(ctx.exception.code, 400)
+
+        # Save valid Netscape cookies (initializes admin password)
+        sample_cookie = (
+            "# Netscape HTTP Cookie File\n"
+            ".youtube.com\tTRUE\t/\tTRUE\t2147483647\tVISITOR_INFO1_LIVE\tabc123\n"
+        )
+        st, _, body = self._req(
+            "/api/youtube/cookies",
+            method="POST",
+            data=json.dumps({"cookies_text": sample_cookie, "admin_password": "pass1234"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st, 200)
+        res = json.loads(body)
+        self.assertTrue(res["youtube_has_cookies"])
+        self.assertTrue(res["youtube_admin_configured"])
+
+        # Subsequent update with wrong admin password must return 403
+        with self.assertRaises(HTTPError) as ctx2:
+            self._req(
+                "/api/youtube/cookies",
+                method="POST",
+                data=json.dumps({"cookies_text": sample_cookie, "admin_password": "wrong"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertEqual(ctx2.exception.code, 403)
+
+        # Delete with correct admin password succeeds
+        st_del, _, del_body = self._req(
+            "/api/youtube/cookies",
+            method="DELETE",
+            headers={"X-Admin-Password": "pass1234"},
+        )
+        self.assertEqual(st_del, 200)
+        self.assertFalse(json.loads(del_body)["youtube_has_cookies"])
+
 
 if __name__ == "__main__":
     unittest.main()
