@@ -33,16 +33,16 @@
 
 ## ⚡ نصب تک‌خطی روی اوبونتو (آنلاین)
 
-روی هر نسخه از Ubuntu دستور زیر را با دسترسی `root` یا `sudo` اجرا کنید:
+روی هر نسخه از Ubuntu دستور زیر را اجرا کنید:
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh)
+curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh -o /tmp/fastdrop-install.sh && sudo bash /tmp/fastdrop-install.sh
 ```
 
 یا با `wget`:
 
 ```bash
-sudo bash <(wget -qO- https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh)
+wget -qO /tmp/fastdrop-install.sh https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh && sudo bash /tmp/fastdrop-install.sh
 ```
 
 در حین نصب، منوی ساده از شما می‌پرسد که سایت را **بدون SSL (HTTP)** یا **با SSL** (Let's Encrypt / گواهی شخصی / خودامضا)، روی چه پورتی و با چه سقف حجمی بالا بیاورد.
@@ -51,17 +51,17 @@ sudo bash <(wget -qO- https://raw.githubusercontent.com/farazghri-cloud/fastdrop
 
 - **نصب بدون SSL روی پورت 80 (مناسب IP مستقیم):**
   ```bash
-  sudo bash <(curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh) --non-interactive --ssl=none --port=80
+  curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh | sudo bash -s -- --non-interactive --ssl=none --port=80
   ```
 
 - **نصب بدون SSL روی پورت 8080 (اگر پورت 80 اشغال است):**
   ```bash
-  sudo bash <(curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh) --non-interactive --ssl=none --port=8080
+  curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh | sudo bash -s -- --non-interactive --ssl=none --port=8080
   ```
 
 - **نصب با SSL رایگان Let's Encrypt روی دامنه:**
   ```bash
-  sudo bash <(curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh) --non-interactive --ssl=letsencrypt --domain=up.example.com --email=admin@example.com
+  curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh | sudo bash -s -- --non-interactive --ssl=letsencrypt --domain=up.example.com --email=admin@example.com
   ```
 
 ---

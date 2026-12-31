@@ -88,7 +88,11 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
+SCRIPT_DIR=""
+if [[ -n "$SCRIPT_SOURCE" && -f "$SCRIPT_SOURCE" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_SOURCE")" 2>/dev/null && pwd || true)"
+fi
 if [[ -n "$SCRIPT_DIR" && -f "${SCRIPT_DIR}/app/server.py" && -f "${SCRIPT_DIR}/run.py" ]]; then
   LOCAL_SRC_DIR="$SCRIPT_DIR"
 else
