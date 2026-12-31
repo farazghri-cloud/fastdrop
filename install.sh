@@ -538,28 +538,34 @@ configure_firewall() {
   fi
 }
 
+TMP_DIR=""
+cleanup_tmp() {
+  if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
+}
+trap cleanup_tmp EXIT
+
 main() {
   check_python
 
   if [[ "$UPGRADE_MODE" -eq 1 && -f "$CONFIG_FILE" ]]; then
     info "Upgrade mode: preserving existing configuration (${CONFIG_FILE}) and data (${DATA_DIR})"
-    local tmp_dir
-    tmp_dir="$(mktemp -d)"
-    trap 'rm -rf "$tmp_dir"' EXIT
+    TMP_DIR="$(mktemp -d)"
 
-    fetch_sources "$tmp_dir"
+    fetch_sources "$TMP_DIR"
     info "Updating FastDrop in ${INSTALL_DIR}..."
     mkdir -p "$INSTALL_DIR"
     rm -rf "${INSTALL_DIR}/app" "${INSTALL_DIR}/scripts"
-    cp -a "${tmp_dir}/app" "${INSTALL_DIR}/"
-    cp -f "${tmp_dir}/run.py" "${INSTALL_DIR}/run.py"
-    cp -f "${tmp_dir}/install.sh" "${INSTALL_DIR}/install.sh"
-    if [[ -d "${tmp_dir}/scripts" ]]; then
-      cp -a "${tmp_dir}/scripts" "${INSTALL_DIR}/"
+    cp -a "${TMP_DIR}/app" "${INSTALL_DIR}/"
+    cp -f "${TMP_DIR}/run.py" "${INSTALL_DIR}/run.py"
+    cp -f "${TMP_DIR}/install.sh" "${INSTALL_DIR}/install.sh"
+    if [[ -d "${TMP_DIR}/scripts" ]]; then
+      cp -a "${TMP_DIR}/scripts" "${INSTALL_DIR}/"
     fi
-    if [[ -f "${tmp_dir}/bin/fastdrop" ]]; then
+    if [[ -f "${TMP_DIR}/bin/fastdrop" ]]; then
       mkdir -p "${INSTALL_DIR}/bin"
-      cp -f "${tmp_dir}/bin/fastdrop" "${INSTALL_DIR}/bin/fastdrop"
+      cp -f "${TMP_DIR}/bin/fastdrop" "${INSTALL_DIR}/bin/fastdrop"
       chmod +x "${INSTALL_DIR}/bin/fastdrop"
       ln -sf "${INSTALL_DIR}/bin/fastdrop" "$BIN_LINK"
     fi
@@ -579,24 +585,22 @@ main() {
 
   configure_interactive
 
-  local tmp_dir
-  tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "$tmp_dir"' EXIT
+  TMP_DIR="$(mktemp -d)"
 
-  fetch_sources "$tmp_dir"
+  fetch_sources "$TMP_DIR"
 
   info "Installing FastDrop to ${INSTALL_DIR}..."
   mkdir -p "$INSTALL_DIR"
   rm -rf "${INSTALL_DIR}/app" "${INSTALL_DIR}/scripts"
-  cp -a "${tmp_dir}/app" "${INSTALL_DIR}/"
-  cp -f "${tmp_dir}/run.py" "${INSTALL_DIR}/run.py"
-  cp -f "${tmp_dir}/install.sh" "${INSTALL_DIR}/install.sh"
-  if [[ -d "${tmp_dir}/scripts" ]]; then
-    cp -a "${tmp_dir}/scripts" "${INSTALL_DIR}/"
+  cp -a "${TMP_DIR}/app" "${INSTALL_DIR}/"
+  cp -f "${TMP_DIR}/run.py" "${INSTALL_DIR}/run.py"
+  cp -f "${TMP_DIR}/install.sh" "${INSTALL_DIR}/install.sh"
+  if [[ -d "${TMP_DIR}/scripts" ]]; then
+    cp -a "${TMP_DIR}/scripts" "${INSTALL_DIR}/"
   fi
-  if [[ -f "${tmp_dir}/bin/fastdrop" ]]; then
+  if [[ -f "${TMP_DIR}/bin/fastdrop" ]]; then
     mkdir -p "${INSTALL_DIR}/bin"
-    cp -f "${tmp_dir}/bin/fastdrop" "${INSTALL_DIR}/bin/fastdrop"
+    cp -f "${TMP_DIR}/bin/fastdrop" "${INSTALL_DIR}/bin/fastdrop"
     chmod +x "${INSTALL_DIR}/bin/fastdrop"
     ln -sf "${INSTALL_DIR}/bin/fastdrop" "$BIN_LINK"
   fi
