@@ -92,6 +92,7 @@
       ytStageMerging: "در حال ادغام صدا، تصویر و زیرنویس...",
       ytCanceled: "دانلود یوتیوب لغو شد",
       ytViews: "بازدید",
+      ytBotErr: "یوتیوب روی IP این سرور درخواست ورود (cookies.txt) کرده است. فایل cookies.txt را روی سرور با دستور «sudo fastdrop cookies /root/cookies.txt» تنظیم کنید.",
     },
     en: {
       heroTitle: "Fast File Uploader & Text Transfer with Short Links",
@@ -182,6 +183,7 @@
       ytStageMerging: "Merging video, audio & subtitles...",
       ytCanceled: "YouTube download canceled",
       ytViews: "views",
+      ytBotErr: "YouTube requires authentication cookies on this server IP. Export cookies.txt and run: sudo fastdrop cookies /root/cookies.txt",
     },
   };
 
@@ -530,7 +532,11 @@
       });
       var data = await res.json();
       if (!res.ok || !data.ok) {
-        toast(data.message || t().errGeneric, "error");
+        var msg = data.message || t().errGeneric;
+        if (msg.indexOf("confirm you're not a bot") !== -1 || msg.indexOf("confirm you\u2019re not a bot") !== -1) {
+          msg = t().ytBotErr;
+        }
+        toast(msg, "error");
         return;
       }
       state.ytVideo = data;

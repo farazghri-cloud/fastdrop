@@ -64,6 +64,43 @@ cmd_update_ytdlp() {
   echo -e "${GREEN}yt-dlp updated: $(/usr/local/bin/yt-dlp --version)${NC}"
 }
 
+cmd_cookies() {
+  need_root cookies
+  local src="${1:-}"
+  if [[ -z "$src" ]]; then
+    read -r -p "Path to exported YouTube cookies.txt (or 'clear' to remove): " src
+  fi
+  if [[ "$src" == "clear" ]]; then
+    rm -f /etc/fastdrop/cookies.txt
+    python3 - "$CONFIG_FILE" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d["yt_cookies_file"] = ""
+json.dump(d, open(p, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+PY
+    systemctl restart fastdrop
+    echo -e "${GREEN}YouTube cookies cleared.${NC}"
+    return
+  fi
+  if [[ ! -f "$src" ]]; then
+    echo -e "${RED}File not found: ${src}${NC}" >&2
+    exit 1
+  fi
+  cp -f "$src" /etc/fastdrop/cookies.txt
+  chown root:fastdrop /etc/fastdrop/cookies.txt 2>/dev/null || true
+  chmod 640 /etc/fastdrop/cookies.txt
+  python3 - "$CONFIG_FILE" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d["yt_cookies_file"] = "/etc/fastdrop/cookies.txt"
+json.dump(d, open(p, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+PY
+  systemctl restart fastdrop
+  echo -e "${GREEN}YouTube cookies configured at /etc/fastdrop/cookies.txt and FastDrop restarted.${NC}"
+}
+
 cmd_export_offline() {
   need_root export-offline
   local out="${1:-/root/fastdrop-offline.tar.gz}"
@@ -195,9 +232,10 @@ show_menu() {
   echo "  6) Export Offline Bundle (.tar.gz for other Iranian servers)"
   echo "  7) Update FastDrop (keep existing config & files)"
   echo "  8) Install / Update YouTube Downloader (yt-dlp + ffmpeg)"
-  echo "  9) Uninstall FastDrop"
+  echo "  9) Set YouTube cookies.txt (fixes 'Sign in to confirm you're not a bot')"
+  echo " 10) Uninstall FastDrop"
   echo "  0) Exit"
-  read -r -p "Choose [0-9]: " sel
+  read -r -p "Choose [0-10]: " sel
   case "$sel" in
     1) cmd_status ;;
     2) cmd_restart ;;
@@ -207,7 +245,8 @@ show_menu() {
     6) cmd_export_offline ;;
     7) cmd_update ;;
     8) cmd_update_ytdlp ;;
-    9) cmd_uninstall ;;
+    9) cmd_cookies ;;
+    10) cmd_uninstall ;;
     *) exit 0 ;;
   esac
 }
@@ -221,10 +260,11 @@ case "${1:-menu}" in
   export-offline) cmd_export_offline "${2:-/root/fastdrop-offline.tar.gz}" ;;
   update) cmd_update ;;
   update-ytdlp) cmd_update_ytdlp ;;
+  cookies) cmd_cookies "${2:-}" ;;
   uninstall) cmd_uninstall ;;
   menu|"") show_menu ;;
   *)
-    echo "Usage: fastdrop [status|restart|logs|ssl|config|export-offline|update|update-ytdlp|uninstall]"
+    echo "Usage: fastdrop [status|restart|logs|ssl|config|export-offline|update|update-ytdlp|cookies|uninstall]"
     exit 1
     ;;
 esac

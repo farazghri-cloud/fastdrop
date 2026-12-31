@@ -8,6 +8,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -91,11 +92,14 @@ def validate_youtube_url(url: str) -> Tuple[bool, str]:
     return True, raw
 
 
-def _base_ytdlp_cmd(ytdlp_bin: str, cfg: Config) -> List[str]:
+def _base_ytdlp_cmd(ytdlp_bin: str, cfg: Config, cookies_copy: Optional[Path] = None) -> List[str]:
     cmd = [ytdlp_bin, "--no-playlist", "--no-warnings", "--no-color"]
-    cookies_file = getattr(cfg, "yt_cookies_file", "")
-    if cookies_file and os.path.isfile(cookies_file):
-        cmd.extend(["--cookies", cookies_file])
+    if cookies_copy and cookies_copy.is_file():
+        cmd.extend(["--cookies", str(cookies_copy)])
+    else:
+        cookies_file = getattr(cfg, "yt_cookies_file", "")
+        if cookies_file and os.path.isfile(cookies_file):
+            cmd.extend(["--cookies", cookies_file])
     return cmd
 
 
@@ -251,7 +255,18 @@ def fetch_video_info(url: str, cfg: Config) -> Dict[str, Any]:
         raise ValueError(clean_url)
 
     has_ffmpeg = bool(find_ffmpeg())
-    cmd = _base_ytdlp_cmd(ytdlp, cfg) + [
+    tmp_cookie_dir = None
+    cookies_copy = None
+    cookies_file = getattr(cfg, "yt_cookies_file", "")
+    if cookies_file and os.path.isfile(cookies_file):
+        tmp_cookie_dir = tempfile.mkdtemp(prefix="fd_ytc_")
+        cookies_copy = Path(tmp_cookie_dir) / "cookies.txt"
+        try:
+            shutil.copyfile(cookies_file, str(cookies_copy))
+        except Exception:
+            cookies_copy = None
+
+    cmd = _base_ytdlp_cmd(ytdlp, cfg, cookies_copy=cookies_copy) + [
         "--dump-single-json",
         "--skip-download",
         "--socket-timeout", "20",
@@ -269,6 +284,9 @@ def fetch_video_info(url: str, cfg: Config) -> Dict[str, Any]:
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError("timeout")
+    finally:
+        if tmp_cookie_dir:
+            shutil.rmtree(tmp_cookie_dir, ignore_errors=True)
 
     if proc.returncode != 0:
         err_msg = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
@@ -440,7 +458,16 @@ class YouTubeManager:
         subtitle_mode: str,
         has_ffmpeg: bool,
     ) -> List[str]:
-        cmd = _base_ytdlp_cmd(ytdlp, self.cfg) + [
+        cookies_copy = None
+        cookies_file = getattr(self.cfg, "yt_cookies_file", "")
+        if cookies_file and os.path.isfile(cookies_file):
+            cookies_copy = work_dir / ".cookies.txt"
+            try:
+                shutil.copyfile(cookies_file, str(cookies_copy))
+            except Exception:
+                cookies_copy = None
+
+        cmd = _base_ytdlp_cmd(ytdlp, self.cfg, cookies_copy=cookies_copy) + [
             "--newline",
             "--progress",
             "--restrict-filenames",
@@ -592,10 +619,10 @@ class YouTubeManager:
                 self._update(job_id, status="error", stage="error", error=err_text)
                 return
 
-            # Collect output files (skip temp .part / .ytdl)
+            # Collect output files (skip temp .part / .ytdl / hidden .cookies.txt)
             produced = [
                 p for p in sorted(work_dir.iterdir())
-                if p.is_file() and not p.name.endswith((".part", ".ytdl", ".temp"))
+                if p.is_file() and not p.name.startswith(".") and not p.name.endswith((".part", ".ytdl", ".temp"))
             ]
             if not produced:
                 self._update(
