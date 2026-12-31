@@ -30,6 +30,7 @@ from app.templates import (
     render_item_page,
     render_not_found,
 )
+from app.youtube import YouTubeManager, fetch_video_info, find_ffmpeg, find_ytdlp
 
 LOG = logging.getLogger("fastdrop")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -66,10 +67,19 @@ class FastDropHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
     allow_reuse_address = True
     request_queue_size = 128
 
-    def __init__(self, server_address, RequestHandlerClass, config: Config, storage: Storage, secret_key: str):
+    def __init__(
+        self,
+        server_address,
+        RequestHandlerClass,
+        config: Config,
+        storage: Storage,
+        secret_key: str,
+        yt_manager: YouTubeManager,
+    ):
         self.config = config
         self.storage = storage
         self.secret_key = secret_key
+        self.yt_manager = yt_manager
         super().__init__(server_address, RequestHandlerClass)
 
 
@@ -211,6 +221,10 @@ class FastDropHandler(BaseHTTPRequestHandler):
     def secret_key(self) -> str:
         return self.server.secret_key  # type: ignore
 
+    @property
+    def yt_manager(self) -> YouTubeManager:
+        return self.server.yt_manager  # type: ignore
+
     def _is_cli_client(self) -> bool:
         ua = (self.headers.get("User-Agent") or "").lower()
         accept = (self.headers.get("Accept") or "").lower()
@@ -346,6 +360,8 @@ class FastDropHandler(BaseHTTPRequestHandler):
                     "require_pin": bool(self.cfg.upload_pin),
                     "default_lang": self.cfg.default_lang,
                     "ssl_enabled": self.cfg.ssl_enabled,
+                    "youtube_enabled": bool(find_ytdlp()),
+                    "ffmpeg_available": bool(find_ffmpeg()),
                     "base_url": self._base_url(),
                     "stats": self.store.stats(),
                 },
@@ -364,6 +380,15 @@ class FastDropHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/item/"):
             item_id = unquote(path[len("/api/item/"):]).strip("/")
             self._handle_get_item_meta(item_id, query)
+            return
+
+        if path.startswith("/api/youtube/job/"):
+            job_id = unquote(path[len("/api/youtube/job/"):]).strip("/")
+            job = self.yt_manager.get_job(job_id)
+            if not job:
+                self._send_error_json(404, "job_not_found", "Download job not found")
+                return
+            self._send_json(200, {"ok": True, **job})
             return
 
         if path.startswith("/d/"):
@@ -431,6 +456,14 @@ class FastDropHandler(BaseHTTPRequestHandler):
             self._handle_create_text()
             return
 
+        if path == "/api/youtube/info":
+            self._handle_youtube_info()
+            return
+
+        if path == "/api/youtube/download":
+            self._handle_youtube_download()
+            return
+
         if path.startswith("/api/item/") and path.endswith("/unlock"):
             item_id = unquote(path[len("/api/item/") : -len("/unlock")]).strip("/")
             self._handle_unlock_item(item_id)
@@ -459,6 +492,14 @@ class FastDropHandler(BaseHTTPRequestHandler):
                 self._send_error_json(404, "not_found_or_forbidden", "Item not found or invalid delete token")
                 return
             self._send_json(200, {"ok": True, "deleted": item_id})
+            return
+        if path.startswith("/api/youtube/job/"):
+            job_id = unquote(path[len("/api/youtube/job/"):]).strip("/")
+            canceled = self.yt_manager.cancel_job(job_id)
+            if not canceled:
+                self._send_error_json(404, "job_not_found", "Download job not found")
+                return
+            self._send_json(200, {"ok": True, "canceled": job_id})
             return
         self._send_error_json(404, "not_found", "Endpoint not found")
 
@@ -791,6 +832,89 @@ class FastDropHandler(BaseHTTPRequestHandler):
             return
         self._send_json(201, resp)
 
+    # -------------------- YouTube Downloader --------------------
+
+    def _handle_youtube_info(self) -> None:
+        try:
+            raw = self._read_body_bytes(65536)
+            data = json.loads(raw.decode("utf-8") or "{}")
+            url = str(data.get("url") or "").strip()
+        except Exception:
+            self._send_error_json(400, "invalid_payload", "Invalid JSON payload")
+            return
+
+        try:
+            info = fetch_video_info(url, self.cfg)
+        except ValueError as exc:
+            code = str(exc)
+            msg = "Please enter a valid YouTube link (youtube.com or youtu.be)" if code == "unsupported_host" else "Invalid YouTube URL"
+            self._send_error_json(400, code, msg)
+            return
+        except RuntimeError as exc:
+            code = str(exc)
+            if code == "ytdlp_missing":
+                self._send_error_json(503, "ytdlp_missing", "yt-dlp is not installed on this server")
+            elif code == "timeout":
+                self._send_error_json(504, "timeout", "Timed out while fetching YouTube video info")
+            else:
+                self._send_error_json(400, "yt_fetch_failed", code)
+            return
+
+        self._send_json(200, info)
+
+    def _handle_youtube_download(self) -> None:
+        try:
+            raw = self._read_body_bytes(65536)
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except Exception:
+            self._send_error_json(400, "invalid_payload", "Invalid JSON payload")
+            return
+
+        if not self._check_upload_pin(str(data.get("pin") or "")):
+            self._send_error_json(401, "invalid_pin", "Upload PIN is required or invalid")
+            return
+
+        url = str(data.get("url") or "").strip()
+        quality = str(data.get("quality") or "best").strip()
+        subtitle_lang = str(data.get("subtitle_lang") or "").strip()
+        subtitle_mode = str(data.get("subtitle_mode") or "none").strip()
+        password = str(data.get("password") or "")
+        expires_at = _parse_expire_timestamp(data.get("expires"), self.cfg)
+        max_downloads = _parse_max_downloads(data.get("max_downloads"))
+
+        custom_slug = str(data.get("custom_slug") or "").strip()
+        ok_slug, slug_or_err = validate_custom_slug(custom_slug)
+        if not ok_slug:
+            self._send_error_json(400, slug_or_err, "Custom link must be 3-32 letters, numbers, - or _")
+            return
+
+        try:
+            job = self.yt_manager.start_download(
+                url=url,
+                quality=quality,
+                subtitle_lang=subtitle_lang,
+                subtitle_mode=subtitle_mode,
+                expires_at=expires_at,
+                password=password,
+                max_downloads=max_downloads,
+                custom_slug=slug_or_err,
+                base_url=self._base_url(),
+            )
+        except ValueError as exc:
+            self._send_error_json(400, str(exc), "Please enter a valid YouTube link (youtube.com or youtu.be)")
+            return
+        except RuntimeError as exc:
+            code = str(exc)
+            if code == "ytdlp_missing":
+                self._send_error_json(503, "ytdlp_missing", "yt-dlp is not installed on this server")
+            elif code == "too_many_jobs":
+                self._send_error_json(429, "too_many_jobs", "Too many concurrent YouTube downloads; please wait a moment")
+            else:
+                self._send_error_json(500, "yt_start_failed", code)
+            return
+
+        self._send_json(202, {"ok": True, **job})
+
     # -------------------- Retrieval & Download --------------------
 
     def _handle_get_item_meta(self, item_id: str, query: Dict[str, list]) -> None:
@@ -1021,8 +1145,9 @@ def create_server(cfg: Config) -> Tuple[FastDropHTTPServer, Storage, Optional[_R
     storage = Storage(cfg.db_path, cfg.files_dir)
     storage.cleanup_expired()
     storage.cleanup_orphans()
+    yt_manager = YouTubeManager(cfg, storage)
 
-    httpd = FastDropHTTPServer((cfg.host, cfg.port), FastDropHandler, cfg, storage, secret_key)
+    httpd = FastDropHTTPServer((cfg.host, cfg.port), FastDropHandler, cfg, storage, secret_key, yt_manager)
 
     ssl_ctx = None
     if cfg.ssl_enabled:

@@ -16,6 +16,11 @@ from urllib.request import ProxyHandler, Request, build_opener
 from app.config import Config
 from app.multipart import parse_multipart_stream
 from app.server import create_server
+from app.youtube import (
+    _extract_qualities,
+    _extract_subtitles,
+    validate_youtube_url,
+)
 
 _DIRECT_OPENER = build_opener(ProxyHandler({}))
 
@@ -283,6 +288,61 @@ class TestFastDropServer(unittest.TestCase):
         )
         self.assertEqual(st_ok, 201)
         self.assertTrue(json.loads(ok_body)["ok"])
+
+    def test_youtube_url_validation_and_helpers(self):
+        self.assertTrue(validate_youtube_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ")[0])
+        self.assertTrue(validate_youtube_url("https://youtu.be/dQw4w9WgXcQ")[0])
+        self.assertTrue(validate_youtube_url("https://m.youtube.com/shorts/abc123")[0])
+        # Reject SSRF / non-YouTube / flag injection
+        self.assertFalse(validate_youtube_url("http://127.0.0.1:8080/secret")[0])
+        self.assertFalse(validate_youtube_url("file:///etc/passwd")[0])
+        self.assertFalse(validate_youtube_url("--exec=id")[0])
+        self.assertFalse(validate_youtube_url("https://example.com/watch?v=123")[0])
+
+        sample_info = {
+            "formats": [
+                {"vcodec": "avc1", "acodec": "none", "height": 1080, "fps": 60, "filesize": 50_000_000},
+                {"vcodec": "avc1", "acodec": "mp4a", "height": 720, "fps": 30, "filesize": 20_000_000},
+                {"vcodec": "none", "acodec": "mp4a", "filesize": 5_000_000},
+            ],
+            "subtitles": {
+                "de": [{"name": "German"}],
+                "en": [{"name": "English"}],
+            },
+            "automatic_captions": {
+                "fa": [{"name": "Persian"}],
+                "ar": [{"name": "Arabic"}],
+            },
+        }
+        quals = _extract_qualities(sample_info, has_ffmpeg=True)
+        q_ids = [q["id"] for q in quals]
+        self.assertIn("best", q_ids)
+        self.assertIn("1080", q_ids)
+        self.assertIn("720", q_ids)
+        self.assertIn("audio_mp3", q_ids)
+
+        subs = _extract_subtitles(sample_info)
+        # Persian & English should appear at the very top
+        self.assertEqual(subs[0]["lang"], "fa")
+        self.assertTrue(subs[0]["auto"])
+        self.assertEqual(subs[1]["lang"], "en")
+        self.assertFalse(subs[1]["auto"])
+
+        # API info exposes youtube_enabled boolean
+        st, _, info_body = self._req("/api/info")
+        self.assertEqual(st, 200)
+        info_data = json.loads(info_body)
+        self.assertIn("youtube_enabled", info_data)
+
+        # Invalid URL rejected by /api/youtube/info (400 or 503 if yt-dlp absent locally)
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(
+                "/api/youtube/info",
+                method="POST",
+                data=json.dumps({"url": "http://127.0.0.1/evil"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertIn(ctx.exception.code, (400, 503))
 
 
 if __name__ == "__main__":

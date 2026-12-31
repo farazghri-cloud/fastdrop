@@ -61,6 +61,13 @@
           </svg>
           <span id="tab-text-label">انتقال متن</span>
         </button>
+        <button type="button" class="tab-btn" id="tab-youtube" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="4"/>
+            <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/>
+          </svg>
+          <span id="tab-yt-label">دانلود یوتیوب</span>
+        </button>
       </div>
 
       <!-- File Panel -->
@@ -108,6 +115,70 @@
           <button type="button" class="btn btn-primary btn-lg" id="btn-send-text">ساخت لینک کوتاه متن</button>
           <button type="button" class="btn btn-secondary" id="btn-toggle-mono">فونت کد (Monospace)</button>
           <button type="button" class="btn btn-ghost" id="btn-clear-text">پاک کردن</button>
+        </div>
+      </div>
+
+      <!-- YouTube Downloader Panel -->
+      <div id="panel-youtube" style="display:none">
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label" for="yt-url" id="lbl-yt-url">لینک ویدیوی یوتیوب</label>
+          <div class="yt-url-row">
+            <input type="url" id="yt-url" class="input" dir="ltr" placeholder="https://www.youtube.com/watch?v=...">
+            <button type="button" class="btn btn-primary" id="btn-yt-fetch">بررسی ویدیو</button>
+          </div>
+        </div>
+
+        <div class="yt-notice" id="yt-missing-notice" style="display:none"></div>
+
+        <div class="yt-preview" id="yt-preview" style="display:none">
+          <div class="yt-meta-row">
+            <img id="yt-thumb" class="yt-thumb" alt="" referrerpolicy="no-referrer">
+            <div class="yt-info-text">
+              <h3 class="yt-title" id="yt-title"></h3>
+              <div class="badge-row" style="justify-content:flex-start" id="yt-badges"></div>
+            </div>
+          </div>
+
+          <div class="yt-controls-grid">
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="yt-quality" id="lbl-yt-quality">کیفیت ویدیو / صدا</label>
+              <select id="yt-quality" class="select"></select>
+            </div>
+
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="yt-sub-mode" id="lbl-yt-sub-mode">زیرنویس</label>
+              <select id="yt-sub-mode" class="select">
+                <option value="none" selected>بدون زیرنویس</option>
+                <option value="embed">چسباندن داخل ویدیو (Soft Sub)</option>
+                <option value="separate">فایل زیرنویس جداگانه (.srt)</option>
+                <option value="both">هم داخل ویدیو و هم فایل .srt</option>
+                <option value="sub_only">فقط دانلود زیرنویس (.srt)</option>
+              </select>
+            </div>
+
+            <div class="field-group" id="yt-sub-lang-group" style="margin-bottom:0;display:none">
+              <label class="field-label" for="yt-sub-lang" id="lbl-yt-sub-lang">زبان زیرنویس</label>
+              <select id="yt-sub-lang" class="select"></select>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:4px">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-yt-download">دانلود و ساخت لینک کوتاه</button>
+            <button type="button" class="btn btn-secondary" id="btn-yt-reset">پاک کردن</button>
+          </div>
+        </div>
+
+        <div class="yt-progress-card" id="yt-progress" style="display:none">
+          <div class="queue-item-top">
+            <div class="queue-name" id="yt-progress-stage">در حال دانلود...</div>
+            <div class="queue-meta" id="yt-progress-meta">0%</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="yt-progress-fill"></div>
+          </div>
+          <div>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-yt-cancel">لغو دانلود</button>
+          </div>
         </div>
       </div>
 

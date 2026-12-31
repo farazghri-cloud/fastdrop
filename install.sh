@@ -18,6 +18,8 @@ SERVICE_USER="fastdrop"
 
 OFFLINE_MODE=0
 NON_INTERACTIVE=0
+UPGRADE_MODE=0
+SKIP_YOUTUBE=0
 SSL_MODE=""
 PORT=""
 HTTP_REDIRECT_PORT=0
@@ -51,6 +53,8 @@ Usage:
 
 Options:
   --offline                 Install 100% offline using local bundle files (zero internet)
+  --upgrade                 Update app code & yt-dlp while keeping existing config/SSL/data
+  --no-youtube              Skip installing yt-dlp and ffmpeg
   --non-interactive         Skip prompts and use CLI options / defaults
   --ssl=MODE                SSL mode: none | letsencrypt | custom | selfsigned
   --port=PORT               Listen port (default: 80 for HTTP, 443 for HTTPS)
@@ -68,6 +72,8 @@ EOF
 for arg in "$@"; do
   case "$arg" in
     --offline) OFFLINE_MODE=1 ;;
+    --upgrade) UPGRADE_MODE=1 ;;
+    --no-youtube) SKIP_YOUTUBE=1 ;;
     --non-interactive|-y) NON_INTERACTIVE=1 ;;
     --ssl=*) SSL_MODE="${arg#*=}" ;;
     --port=*) PORT="${arg#*=}" ;;
@@ -128,6 +134,45 @@ check_python() {
     exit 1
   fi
   ok "Python $(python3 -c 'import platform; print(platform.python_version())') detected (zero external packages needed)"
+}
+
+install_youtube_tools() {
+  if [[ "$OFFLINE_MODE" -eq 1 || "$SKIP_YOUTUBE" -eq 1 ]]; then
+    return 0
+  fi
+
+  info "Setting up YouTube downloader support (yt-dlp + ffmpeg)..."
+  if ! command -v ffmpeg >/dev/null 2>&1; then
+    info "Installing ffmpeg (for HD merging & subtitles)..."
+    if apt-get update -qq 2>/dev/null && apt-get install -y -qq ffmpeg 2>/dev/null; then
+      ok "ffmpeg installed"
+    else
+      warn "Could not install ffmpeg via apt; YouTube 1080p merging/embedding will be limited until ffmpeg is installed."
+    fi
+  else
+    ok "ffmpeg already installed"
+  fi
+
+  local ytdlp_url="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fsSL --connect-timeout 15 --max-time 120 "$ytdlp_url" -o /usr/local/bin/yt-dlp.tmp 2>/dev/null; then
+      chmod 755 /usr/local/bin/yt-dlp.tmp
+      mv -f /usr/local/bin/yt-dlp.tmp /usr/local/bin/yt-dlp
+      ok "yt-dlp installed to /usr/local/bin/yt-dlp"
+    else
+      rm -f /usr/local/bin/yt-dlp.tmp
+      warn "Could not download yt-dlp (network restricted?); file uploader & text transfer will still work."
+    fi
+  elif command -v wget >/dev/null 2>&1; then
+    if wget -qO /usr/local/bin/yt-dlp.tmp "$ytdlp_url" 2>/dev/null; then
+      chmod 755 /usr/local/bin/yt-dlp.tmp
+      mv -f /usr/local/bin/yt-dlp.tmp /usr/local/bin/yt-dlp
+      ok "yt-dlp installed to /usr/local/bin/yt-dlp"
+    else
+      rm -f /usr/local/bin/yt-dlp.tmp
+      warn "Could not download yt-dlp; file uploader & text transfer will still work."
+    fi
+  fi
 }
 
 detect_ip() {
@@ -413,6 +458,7 @@ cfg = {
     "acme_webroot": data_dir + "/acme",
     "default_lang": existing.get("default_lang", "fa"),
     "secret_key": existing.get("secret_key") or secrets.token_hex(32),
+    "yt_cookies_file": existing.get("yt_cookies_file", ""),
 }
 
 with open(cfg_path, "w", encoding="utf-8") as fh:
@@ -494,6 +540,43 @@ configure_firewall() {
 
 main() {
   check_python
+
+  if [[ "$UPGRADE_MODE" -eq 1 && -f "$CONFIG_FILE" ]]; then
+    info "Upgrade mode: preserving existing configuration (${CONFIG_FILE}) and data (${DATA_DIR})"
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    trap 'rm -rf "$tmp_dir"' EXIT
+
+    fetch_sources "$tmp_dir"
+    info "Updating FastDrop in ${INSTALL_DIR}..."
+    mkdir -p "$INSTALL_DIR"
+    rm -rf "${INSTALL_DIR}/app" "${INSTALL_DIR}/scripts"
+    cp -a "${tmp_dir}/app" "${INSTALL_DIR}/"
+    cp -f "${tmp_dir}/run.py" "${INSTALL_DIR}/run.py"
+    cp -f "${tmp_dir}/install.sh" "${INSTALL_DIR}/install.sh"
+    if [[ -d "${tmp_dir}/scripts" ]]; then
+      cp -a "${tmp_dir}/scripts" "${INSTALL_DIR}/"
+    fi
+    if [[ -f "${tmp_dir}/bin/fastdrop" ]]; then
+      mkdir -p "${INSTALL_DIR}/bin"
+      cp -f "${tmp_dir}/bin/fastdrop" "${INSTALL_DIR}/bin/fastdrop"
+      chmod +x "${INSTALL_DIR}/bin/fastdrop"
+      ln -sf "${INSTALL_DIR}/bin/fastdrop" "$BIN_LINK"
+    fi
+    chmod +x "${INSTALL_DIR}/run.py" "${INSTALL_DIR}/install.sh"
+
+    install_youtube_tools
+    systemctl restart fastdrop
+    sleep 1
+    if systemctl is-active --quiet fastdrop; then
+      ok "FastDrop upgraded and restarted successfully!"
+    else
+      err "FastDrop failed to restart. Check: journalctl -u fastdrop -n 50 --no-pager"
+      exit 1
+    fi
+    exit 0
+  fi
+
   configure_interactive
 
   local tmp_dir
@@ -519,6 +602,7 @@ main() {
   fi
   chmod +x "${INSTALL_DIR}/run.py" "${INSTALL_DIR}/install.sh"
 
+  install_youtube_tools
   setup_ssl
   write_config
   install_service

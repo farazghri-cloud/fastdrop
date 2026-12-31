@@ -44,6 +44,7 @@ class Config:
         acme_webroot: str = "",
         default_lang: str = "fa",
         secret_key: str = "",
+        yt_cookies_file: str = "",
         config_path: Optional[str] = None,
     ):
         self.host = host
@@ -64,6 +65,7 @@ class Config:
         self.acme_webroot = acme_webroot
         self.default_lang = default_lang
         self.secret_key = secret_key
+        self.yt_cookies_file = yt_cookies_file
         self.config_path = config_path
 
     @property
@@ -139,5 +141,6 @@ class Config:
             acme_webroot=str(get("acme_webroot", "FASTDROP_ACME_WEBROOT", "")),
             default_lang=str(get("default_lang", "FASTDROP_DEFAULT_LANG", "fa")),
             secret_key=str(get("secret_key", "FASTDROP_SECRET_KEY", "")),
+            yt_cookies_file=str(get("yt_cookies_file", "FASTDROP_YT_COOKIES_FILE", "")),
             config_path=loaded_path,
         )

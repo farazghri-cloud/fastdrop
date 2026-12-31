@@ -42,6 +42,28 @@ cmd_restart() {
   echo -e "${GREEN}FastDrop restarted.${NC}"
 }
 
+cmd_update() {
+  need_root update
+  echo -e "${CYAN}Updating FastDrop to latest version...${NC}"
+  curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh -o /tmp/fastdrop-upgrade.sh
+  bash /tmp/fastdrop-upgrade.sh --upgrade
+  rm -f /tmp/fastdrop-upgrade.sh
+}
+
+cmd_update_ytdlp() {
+  need_root update-ytdlp
+  if ! command -v ffmpeg >/dev/null 2>&1; then
+    echo -e "${CYAN}Installing ffmpeg...${NC}"
+    apt-get update -qq && apt-get install -y -qq ffmpeg || true
+  fi
+  echo -e "${CYAN}Downloading latest yt-dlp...${NC}"
+  curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp.tmp
+  chmod 755 /usr/local/bin/yt-dlp.tmp
+  mv -f /usr/local/bin/yt-dlp.tmp /usr/local/bin/yt-dlp
+  systemctl restart fastdrop || true
+  echo -e "${GREEN}yt-dlp updated: $(/usr/local/bin/yt-dlp --version)${NC}"
+}
+
 cmd_export_offline() {
   need_root export-offline
   local out="${1:-/root/fastdrop-offline.tar.gz}"
@@ -171,9 +193,11 @@ show_menu() {
   echo "  4) Configure SSL (HTTP / Let's Encrypt / Custom / Self-Signed)"
   echo "  5) Quick Settings (Port, Size Limit, Upload PIN, Title)"
   echo "  6) Export Offline Bundle (.tar.gz for other Iranian servers)"
-  echo "  7) Uninstall FastDrop"
+  echo "  7) Update FastDrop (keep existing config & files)"
+  echo "  8) Install / Update YouTube Downloader (yt-dlp + ffmpeg)"
+  echo "  9) Uninstall FastDrop"
   echo "  0) Exit"
-  read -r -p "Choose [0-7]: " sel
+  read -r -p "Choose [0-9]: " sel
   case "$sel" in
     1) cmd_status ;;
     2) cmd_restart ;;
@@ -181,7 +205,9 @@ show_menu() {
     4) cmd_ssl ;;
     5) cmd_set_config ;;
     6) cmd_export_offline ;;
-    7) cmd_uninstall ;;
+    7) cmd_update ;;
+    8) cmd_update_ytdlp ;;
+    9) cmd_uninstall ;;
     *) exit 0 ;;
   esac
 }
@@ -193,10 +219,12 @@ case "${1:-menu}" in
   ssl) cmd_ssl ;;
   config) cmd_set_config ;;
   export-offline) cmd_export_offline "${2:-/root/fastdrop-offline.tar.gz}" ;;
+  update) cmd_update ;;
+  update-ytdlp) cmd_update_ytdlp ;;
   uninstall) cmd_uninstall ;;
   menu|"") show_menu ;;
   *)
-    echo "Usage: fastdrop [status|restart|logs|ssl|config|export-offline|uninstall]"
+    echo "Usage: fastdrop [status|restart|logs|ssl|config|export-offline|update|update-ytdlp|uninstall]"
     exit 1
     ;;
 esac

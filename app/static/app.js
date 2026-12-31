@@ -65,6 +65,33 @@
       fileKind: "فایل",
       pastedFile: "فایل از کلیپ‌بورد اضافه شد",
       pastedText: "متن به بخش انتقال متن اضافه شد",
+      tabYt: "دانلود یوتیوب",
+      lblYtUrl: "لینک ویدیوی یوتیوب",
+      ytFetch: "بررسی ویدیو",
+      ytFetching: "در حال بررسی...",
+      lblYtQuality: "کیفیت ویدیو / صدا",
+      lblYtSubMode: "گزینه زیرنویس",
+      lblYtSubLang: "زبان زیرنویس",
+      ytSubModes: {
+        none: "بدون زیرنویس",
+        embed: "چسباندن داخل ویدیو (Soft Sub)",
+        separate: "ذخیره فایل زیرنویس جداگانه (.srt)",
+        both: "هم داخل ویدیو و هم فایل .srt",
+        sub_only: "فقط دانلود فایل زیرنویس (.srt)",
+      },
+      ytNoSubs: "زیرنویسی برای این ویدیو یافت نشد",
+      ytSubAuto: "خودکار",
+      ytSubManual: "اصلی",
+      ytDownload: "دانلود و ساخت لینک کوتاه",
+      ytCancel: "لغو دانلود",
+      ytReset: "پاک کردن",
+      ytMissing: "ابزار yt-dlp روی سرور نصب نیست. برای فعال‌سازی دانلود یوتیوب در ترمینال سرور اجرا کنید: sudo fastdrop update-ytdlp",
+      ytErrUrl: "لطفاً یک لینک معتبر یوتیوب وارد کنید",
+      ytStageStarting: "در حال آماده‌سازی دانلود...",
+      ytStageDownloading: "در حال دانلود از یوتیوب...",
+      ytStageMerging: "در حال ادغام صدا، تصویر و زیرنویس...",
+      ytCanceled: "دانلود یوتیوب لغو شد",
+      ytViews: "بازدید",
     },
     en: {
       heroTitle: "Fast File Uploader & Text Transfer with Short Links",
@@ -128,6 +155,33 @@
       fileKind: "File",
       pastedFile: "File added from clipboard",
       pastedText: "Text pasted into Transfer Text tab",
+      tabYt: "YouTube",
+      lblYtUrl: "YouTube Video URL",
+      ytFetch: "Fetch Video",
+      ytFetching: "Checking...",
+      lblYtQuality: "Video / Audio Quality",
+      lblYtSubMode: "Subtitles",
+      lblYtSubLang: "Subtitle Language",
+      ytSubModes: {
+        none: "No Subtitles",
+        embed: "Embed Inside Video (Soft Sub)",
+        separate: "Separate Subtitle File (.srt)",
+        both: "Both Embedded + Separate .srt",
+        sub_only: "Subtitles Only (.srt)",
+      },
+      ytNoSubs: "No subtitles available for this video",
+      ytSubAuto: "Auto",
+      ytSubManual: "Manual",
+      ytDownload: "Download & Create Short Link",
+      ytCancel: "Cancel Download",
+      ytReset: "Reset",
+      ytMissing: "yt-dlp is not installed on this server. Run on server: sudo fastdrop update-ytdlp",
+      ytErrUrl: "Please enter a valid YouTube URL",
+      ytStageStarting: "Preparing download...",
+      ytStageDownloading: "Downloading from YouTube...",
+      ytStageMerging: "Merging video, audio & subtitles...",
+      ytCanceled: "YouTube download canceled",
+      ytViews: "views",
     },
   };
 
@@ -140,6 +194,9 @@
     activeXhr: null,
     results: [],
     history: [],
+    ytVideo: null,
+    ytJobId: null,
+    ytPollTimer: null,
   };
 
   try {
@@ -233,6 +290,20 @@
     $("hero-sub").textContent = d.heroSub;
     $("tab-file-label").textContent = d.tabFile;
     $("tab-text-label").textContent = d.tabText;
+    $("tab-yt-label").textContent = d.tabYt;
+    $("lbl-yt-url").textContent = d.lblYtUrl;
+    $("btn-yt-fetch").textContent = d.ytFetch;
+    $("lbl-yt-quality").textContent = d.lblYtQuality;
+    $("lbl-yt-sub-mode").textContent = d.lblYtSubMode;
+    $("lbl-yt-sub-lang").textContent = d.lblYtSubLang;
+    $("btn-yt-download").textContent = d.ytDownload;
+    $("btn-yt-cancel").textContent = d.ytCancel;
+    $("btn-yt-reset").textContent = d.ytReset;
+    $("yt-missing-notice").textContent = d.ytMissing;
+    Array.from($("yt-sub-mode").options).forEach(function (opt) {
+      if (d.ytSubModes[opt.value]) opt.textContent = d.ytSubModes[opt.value];
+    });
+    if (state.ytVideo) renderYouTubePreview();
     $("drop-title").textContent = d.dropTitle;
     $("drop-sub").textContent = d.dropSub;
     $("badge-formats").textContent = d.badgeFormats;
@@ -310,12 +381,286 @@
 
   function switchTab(tab) {
     var isFile = tab === "file";
+    var isText = tab === "text";
+    var isYt = tab === "youtube";
     $("tab-file").classList.toggle("active", isFile);
-    $("tab-text").classList.toggle("active", !isFile);
+    $("tab-text").classList.toggle("active", isText);
+    $("tab-youtube").classList.toggle("active", isYt);
     $("tab-file").setAttribute("aria-selected", String(isFile));
-    $("tab-text").setAttribute("aria-selected", String(!isFile));
+    $("tab-text").setAttribute("aria-selected", String(isText));
+    $("tab-youtube").setAttribute("aria-selected", String(isYt));
     $("panel-file").style.display = isFile ? "block" : "none";
-    $("panel-text").style.display = isFile ? "none" : "block";
+    $("panel-text").style.display = isText ? "block" : "none";
+    $("panel-youtube").style.display = isYt ? "block" : "none";
+  }
+
+  function formatDuration(sec) {
+    if (!sec || sec <= 0) return "";
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = Math.floor(sec % 60);
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s);
+  }
+
+  function syncSubtitleControls() {
+    var modeSel = $("yt-sub-mode");
+    var qVal = $("yt-quality").value || "best";
+    var isAudio = qVal === "audio_mp3" || qVal === "audio_m4a";
+    var hasSubs = state.ytVideo && state.ytVideo.subtitles && state.ytVideo.subtitles.length > 0;
+    var hasFfmpeg = state.ytVideo ? Boolean(state.ytVideo.has_ffmpeg) : Boolean(state.info.ffmpeg_available);
+
+    Array.from(modeSel.options).forEach(function (opt) {
+      if (opt.value === "none") {
+        opt.disabled = false;
+      } else if (!hasSubs) {
+        opt.disabled = true;
+      } else if ((opt.value === "embed" || opt.value === "both") && (isAudio || !hasFfmpeg)) {
+        opt.disabled = true;
+      } else {
+        opt.disabled = false;
+      }
+    });
+
+    if (modeSel.selectedOptions[0] && modeSel.selectedOptions[0].disabled) {
+      modeSel.value = "none";
+    }
+    $("yt-sub-lang-group").style.display = hasSubs && modeSel.value !== "none" ? "flex" : "none";
+  }
+
+  function renderYouTubePreview() {
+    var v = state.ytVideo;
+    if (!v) {
+      $("yt-preview").style.display = "none";
+      return;
+    }
+    var d = t();
+    $("yt-preview").style.display = "flex";
+    $("yt-title").textContent = v.title || "YouTube Video";
+
+    var thumb = $("yt-thumb");
+    if (v.thumbnail) {
+      thumb.style.display = "block";
+      thumb.onerror = function () { thumb.style.display = "none"; };
+      thumb.src = v.thumbnail;
+    } else {
+      thumb.style.display = "none";
+    }
+
+    var badges = $("yt-badges");
+    badges.innerHTML = "";
+    if (v.uploader) {
+      var b1 = document.createElement("span");
+      b1.className = "pill";
+      b1.textContent = v.uploader;
+      badges.appendChild(b1);
+    }
+    if (v.duration) {
+      var b2 = document.createElement("span");
+      b2.className = "pill";
+      b2.dir = "ltr";
+      b2.textContent = formatDuration(v.duration);
+      badges.appendChild(b2);
+    }
+    if (v.view_count) {
+      var b3 = document.createElement("span");
+      b3.className = "pill";
+      b3.textContent = Number(v.view_count).toLocaleString() + " " + d.ytViews;
+      badges.appendChild(b3);
+    }
+
+    // Populate quality options
+    var qSel = $("yt-quality");
+    var prevQ = qSel.value;
+    qSel.innerHTML = "";
+    (v.qualities || []).forEach(function (q) {
+      var opt = document.createElement("option");
+      opt.value = q.id;
+      var label = state.lang === "fa" ? q.label_fa : q.label_en;
+      if (q.est_size && q.est_size > 0) {
+        label += " (~" + formatBytes(q.est_size) + ")";
+      }
+      opt.textContent = label;
+      qSel.appendChild(opt);
+    });
+    if (prevQ && Array.from(qSel.options).some(function (o) { return o.value === prevQ; })) {
+      qSel.value = prevQ;
+    }
+
+    // Populate subtitle languages
+    var langSel = $("yt-sub-lang");
+    var prevLang = langSel.value;
+    langSel.innerHTML = "";
+    var subs = v.subtitles || [];
+    if (!subs.length) {
+      var noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = d.ytNoSubs;
+      langSel.appendChild(noneOpt);
+    } else {
+      subs.forEach(function (s) {
+        var opt = document.createElement("option");
+        opt.value = s.lang;
+        var tag = s.auto ? d.ytSubAuto : d.ytSubManual;
+        opt.textContent = s.name + " [" + tag + "]";
+        langSel.appendChild(opt);
+      });
+      if (prevLang && Array.from(langSel.options).some(function (o) { return o.value === prevLang; })) {
+        langSel.value = prevLang;
+      }
+    }
+
+    syncSubtitleControls();
+  }
+
+  async function fetchYouTubeInfo() {
+    var url = ($("yt-url").value || "").trim();
+    if (!url) {
+      toast(t().ytErrUrl, "error");
+      return;
+    }
+    var btn = $("btn-yt-fetch");
+    btn.disabled = true;
+    btn.textContent = t().ytFetching;
+    try {
+      var res = await fetch("/api/youtube/info", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url }),
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) {
+        toast(data.message || t().errGeneric, "error");
+        return;
+      }
+      state.ytVideo = data;
+      renderYouTubePreview();
+    } catch (e) {
+      toast(t().errGeneric, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t().ytFetch;
+    }
+  }
+
+  function stopYouTubePoll() {
+    if (state.ytPollTimer) {
+      clearInterval(state.ytPollTimer);
+      state.ytPollTimer = null;
+    }
+  }
+
+  async function startYouTubeDownload() {
+    var url = (state.ytVideo && state.ytVideo.webpage_url) || ($("yt-url").value || "").trim();
+    if (!url) {
+      toast(t().ytErrUrl, "error");
+      return;
+    }
+
+    $("btn-yt-download").disabled = true;
+    $("btn-yt-fetch").disabled = true;
+    $("yt-progress").style.display = "flex";
+    $("yt-progress-fill").style.width = "2%";
+    $("yt-progress-stage").textContent = t().ytStageStarting;
+    $("yt-progress-meta").textContent = "0%";
+
+    try {
+      var headers = { "Content-Type": "application/json" };
+      var pin = $("opt-pin").value;
+      if (pin) headers["X-Upload-Pin"] = pin;
+
+      var subMode = $("yt-sub-mode").value || "none";
+      var subLang = subMode === "none" ? "" : ($("yt-sub-lang").value || "");
+
+      var res = await fetch("/api/youtube/download", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+          url: url,
+          quality: $("yt-quality").value || "best",
+          subtitle_mode: subMode,
+          subtitle_lang: subLang,
+          expires: $("opt-expire").value,
+          max_downloads: parseInt($("opt-maxdl").value || "0", 10),
+          password: $("opt-password").value || "",
+          custom_slug: ($("opt-slug").value || "").trim(),
+        }),
+      });
+      var data = await res.json();
+      if (!res.ok || !data.ok) {
+        toast(data.message || t().errGeneric, "error");
+        $("yt-progress").style.display = "none";
+        $("btn-yt-download").disabled = false;
+        $("btn-yt-fetch").disabled = false;
+        return;
+      }
+
+      state.ytJobId = data.job_id;
+      stopYouTubePoll();
+      state.ytPollTimer = setInterval(pollYouTubeJob, 900);
+      pollYouTubeJob();
+    } catch (e) {
+      toast(t().errGeneric, "error");
+      $("yt-progress").style.display = "none";
+      $("btn-yt-download").disabled = false;
+      $("btn-yt-fetch").disabled = false;
+    }
+  }
+
+  async function pollYouTubeJob() {
+    if (!state.ytJobId) return;
+    try {
+      var res = await fetch("/api/youtube/job/" + encodeURIComponent(state.ytJobId));
+      var job = await res.json();
+      if (!res.ok || !job.ok) return;
+
+      var d = t();
+      var pct = Math.max(0, Math.min(100, Number(job.percent || 0)));
+      $("yt-progress-fill").style.width = pct + "%";
+
+      if (job.stage === "merging") {
+        $("yt-progress-stage").textContent = d.ytStageMerging;
+      } else if (job.stage === "downloading") {
+        $("yt-progress-stage").textContent = d.ytStageDownloading;
+      } else {
+        $("yt-progress-stage").textContent = d.ytStageStarting;
+      }
+
+      var meta = [Math.round(pct) + "%"];
+      if (job.total_str) meta.push(job.total_str);
+      if (job.speed) meta.push(job.speed);
+      if (job.eta) meta.push("ETA " + job.eta);
+      $("yt-progress-meta").textContent = meta.join(" • ");
+
+      if (job.status === "done") {
+        stopYouTubePoll();
+        state.ytJobId = null;
+        $("yt-progress").style.display = "none";
+        $("btn-yt-download").disabled = false;
+        $("btn-yt-fetch").disabled = false;
+        if (job.items && job.items.length) {
+          state.results = job.items;
+          job.items.forEach(saveToHistory);
+          $("opt-slug").value = "";
+          renderResults();
+          fetchInfo();
+        }
+      } else if (job.status === "error" || job.status === "canceled") {
+        stopYouTubePoll();
+        state.ytJobId = null;
+        $("yt-progress").style.display = "none";
+        $("btn-yt-download").disabled = false;
+        $("btn-yt-fetch").disabled = false;
+        toast(job.status === "canceled" ? d.ytCanceled : (job.error || d.errGeneric), "error");
+      }
+    } catch (e) {}
+  }
+
+  async function cancelYouTubeJob() {
+    if (!state.ytJobId) return;
+    try {
+      await fetch("/api/youtube/job/" + encodeURIComponent(state.ytJobId), { method: "DELETE" });
+    } catch (e) {}
   }
 
   function showQR(url) {
@@ -802,6 +1147,7 @@
         if (neverOpt) neverOpt.remove();
       }
       $("pin-section").style.display = data.require_pin ? "block" : "none";
+      $("yt-missing-notice").style.display = data.youtube_enabled === false ? "block" : "none";
       updateMaxSizeBadge();
       updateStatsUI();
       updateCliExamples();
@@ -811,6 +1157,24 @@
   // Event bindings
   $("tab-file").onclick = function () { switchTab("file"); };
   $("tab-text").onclick = function () { switchTab("text"); };
+  $("tab-youtube").onclick = function () { switchTab("youtube"); };
+
+  $("btn-yt-fetch").onclick = fetchYouTubeInfo;
+  $("yt-url").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      fetchYouTubeInfo();
+    }
+  });
+  $("yt-quality").onchange = syncSubtitleControls;
+  $("yt-sub-mode").onchange = syncSubtitleControls;
+  $("btn-yt-download").onclick = startYouTubeDownload;
+  $("btn-yt-cancel").onclick = cancelYouTubeJob;
+  $("btn-yt-reset").onclick = function () {
+    state.ytVideo = null;
+    $("yt-url").value = "";
+    $("yt-preview").style.display = "none";
+  };
 
   $("lang-toggle").onclick = function () {
     state.lang = state.lang === "fa" ? "en" : "fa";
@@ -875,6 +1239,12 @@
     if (!isInput) {
       var pasted = cd.getData("text/plain");
       if (pasted && pasted.trim()) {
+        if (/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(pasted.trim())) {
+          switchTab("youtube");
+          $("yt-url").value = pasted.trim();
+          fetchYouTubeInfo();
+          return;
+        }
         switchTab("text");
         $("text-body").value = pasted;
         updateTextCounter();
