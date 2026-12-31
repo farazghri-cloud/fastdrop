@@ -46,8 +46,7 @@ cmd_update() {
   need_root update
   echo -e "${CYAN}Updating FastDrop to latest version...${NC}"
   curl -fsSL https://raw.githubusercontent.com/farazghri-cloud/fastdrop/main/install.sh -o /tmp/fastdrop-upgrade.sh
-  bash /tmp/fastdrop-upgrade.sh --upgrade
-  rm -f /tmp/fastdrop-upgrade.sh
+  exec bash /tmp/fastdrop-upgrade.sh --upgrade
 }
 
 cmd_update_ytdlp() {
